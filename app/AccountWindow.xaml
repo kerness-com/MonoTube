@@ -1,8 +1,63 @@
 <Window x:Class="MonoTube.AccountWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="MonoTube"
-        Width="600" Height="400" WindowStartupLocation="CenterScreen">
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-        <TextBlock Text="{Binding Status}" TextAlignment="Center" Margin="12"/>
-        <Button Content="{Binding Action}" Click="ChangeAccount" MinWidth="180" Padding="12"/>
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MonoTube"
+ Title="MonoTube" Style="{StaticResource AppWindow}" WindowStartupLocation="CenterScreen"
+ Width="{StaticResource WindowWidth}" Height="{StaticResource WindowHeight}"
+ MinWidth="{StaticResource WindowMinWidth}" MinHeight="{StaticResource WindowMinHeight}"
+ WindowStyle="None" UseLayoutRounding="True" PreviewKeyDown="Shortcut">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="0" GlassFrameThickness="0" CornerRadius="0" ResizeBorderThickness="{StaticResource ResizeEdge}"/>
+ </WindowChrome.WindowChrome>
+ <Grid x:Name="Root" Background="{DynamicResource Bg}">
+  <Grid x:Name="SignIn">
+   <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="{StaticResource FormWidth}">
+    <Path Fill="{DynamicResource Text}" Stretch="Uniform" Data="M0,6 Q0,0 6,0 H42 Q48,0 48,6 V30 Q48,36 42,36 H6 Q0,36 0,30 Z M19,10 V26 L32,18 Z" Width="{StaticResource LogoSize}" Height="{StaticResource LogoSize}" HorizontalAlignment="Center"/>
+    <TextBlock HorizontalAlignment="Center" Style="{StaticResource H1}" Margin="{StaticResource Top24}" Text="MonoTube"/>
+    <TextBlock HorizontalAlignment="Center" Style="{StaticResource Body}" Foreground="{DynamicResource TextSecondary}" Margin="{StaticResource Top8}" Text="Войдите в аккаунт YouTube"/>
+    <Button x:Name="Login" Content="Войти" Margin="{StaticResource Top32}" Style="{StaticResource PrimaryButton}" Click="SignInClick"/>
+   </StackPanel>
+  </Grid>
+  <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden" PanningMode="VerticalOnly" ScrollChanged="Scrolled" Visibility="Collapsed">
+   <StackPanel x:Name="Page"/>
+  </ScrollViewer>
+  <Grid x:Name="Header" Height="{StaticResource HeaderHeight}" VerticalAlignment="Top" MouseLeftButtonDown="DragHeader" Background="Transparent">
+   <Border x:Name="Scrim" Background="{StaticResource HeaderShade}"/>
+   <Border x:Name="Solid" Background="{DynamicResource Bg}"/>
+   <DockPanel LastChildFill="False">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+     <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" ToolTip="Свернуть" Click="Minimize"/>
+     <Button Style="{StaticResource ChromeButton}" x:Name="MaximizeButton" Content="&#xE922;" ToolTip="Развернуть" Click="Maximize"/>
+     <Button Style="{StaticResource ChromeButton}" Content="&#xE8BB;" ToolTip="Закрыть" Click="Exit"/>
     </StackPanel>
+    <Border x:Name="Brand" DockPanel.Dock="Left" Margin="{DynamicResource PageMargin}">
+     <TextBlock Text="MonoTube" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+    </Border>
+    <StackPanel x:Name="Nav" Orientation="Horizontal" DockPanel.Dock="Left">
+     <Button x:Name="Home" Content="Главная" Tag="home" Style="{StaticResource NavigationButton}" Click="NavigateClick"/>
+     <Button x:Name="Subscriptions" Content="Подписки" Tag="subscriptions" Style="{StaticResource NavigationButton}" Click="NavigateClick"/>
+     <Button x:Name="Library" Content="Библиотека" Tag="history" Style="{StaticResource NavigationButton}" Click="NavigateClick"/>
+    </StackPanel>
+    <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource End16}">
+     <Grid>
+      <TextBox x:Name="Query" Style="{StaticResource SearchBox}" Visibility="Collapsed" TextChanged="Suggest" KeyDown="QueryKey"/>
+      <Popup x:Name="Hints" PlacementTarget="{Binding ElementName=Query}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+       <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource PanelRadius}" Width="{StaticResource FormWidth}" Padding="{StaticResource Inset8}">
+        <StackPanel x:Name="Suggestions"/>
+       </Border>
+      </Popup>
+     </Grid>
+     <Button Content="&#xE721;" Style="{StaticResource IconButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick"/>
+     <Button Content="&#xE713;" Style="{StaticResource IconButton}" ToolTip="Настройки" Click="SettingsClick"/>
+     <Button x:Name="Profile" Style="{StaticResource IconButton}" ToolTip="Аккаунт" Click="SettingsClick">
+      <Ellipse x:Name="Avatar" Width="{StaticResource AvatarSize}" Height="{StaticResource AvatarSize}" Fill="{DynamicResource TextMuted}"/>
+     </Button>
+    </StackPanel>
+   </DockPanel>
+  </Grid>
+  <Border x:Name="Offline" Visibility="Collapsed" Background="{DynamicResource Surface}" VerticalAlignment="Top" Margin="{StaticResource HeaderInset}" Padding="{StaticResource Inset8}">
+   <TextBlock Style="{StaticResource Body}" Text="Нет подключения к сети" HorizontalAlignment="Center"/>
+  </Border>
+  <Border x:Name="Notice" Visibility="Collapsed" Background="{DynamicResource SurfaceHover}" CornerRadius="{StaticResource ButtonRadius}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{StaticResource Inset24}" Padding="{StaticResource NoticePadding}">
+   <TextBlock x:Name="Message" Style="{StaticResource Body}"/>
+  </Border>
+ </Grid>
 </Window>

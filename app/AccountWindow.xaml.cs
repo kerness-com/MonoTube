@@ -1,39 +1,414 @@
+using System.IO;
+using System.Net.NetworkInformation;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using static MonoTube.Elements;
 
 namespace MonoTube;
 
-internal sealed record AccountViewModel(bool SignedIn)
+internal static class Elements
 {
-    public string Status => SignedIn ? "Сеанс YouTube сохранён" : "Войдите в аккаунт YouTube";
-    public string Action => SignedIn ? "Выйти" : "Войти";
+    internal static T R<T>(string key) => (T)Application.Current.FindResource(key);
+    internal static double D(string key) => R<double>(key);
+    internal static double S(int step) => step == 0 ? 0 : Math.Sign(step) * D("Space" + Math.Abs(step));
+    internal static Thickness Gap(int left = 0, int top = 0, int right = 0, int bottom = 0) =>
+        new(S(left), S(top), S(right), S(bottom));
+
+    internal static TextBlock Label(string value, string style = "Body", string color = "Text")
+    {
+        var text = new TextBlock { Text = value, Style = R<Style>(style), TextTrimming = TextTrimming.CharacterEllipsis };
+        text.SetResourceReference(TextBlock.ForegroundProperty, color);
+        return text;
+    }
+
+    internal static Button ButtonFor(string title, Action action, string style = "GhostButton", string? icon = null)
+    {
+        var button = new Button { Style = R<Style>(style), Content = title, Cursor = Cursors.Hand };
+        if (icon != null) Theme.SetIcon(button, icon);
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    internal static StackPanel Line(params UIElement[] items)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var item in items) row.Children.Add(item);
+        return row;
+    }
+
+    internal static void Fade(UIElement element, double from, double to, string timing = "PageDuration")
+    {
+        element.Opacity = to;
+        element.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(from, to, Theme.Motion(timing))
+            { FillBehavior = FillBehavior.Stop, EasingFunction = R<IEasingFunction>("EaseOut") });
+    }
+
+    internal static Border Block(string key, double width = double.NaN, double height = double.NaN, bool circle = false)
+    {
+        var border = new Border { Width = width, Height = height,
+            CornerRadius = circle ? new CornerRadius(width / 2) : R<CornerRadius>("CardRadius") };
+        border.SetResourceReference(Border.BackgroundProperty, key);
+        return border;
+    }
+}
+
+internal sealed record Route(string Kind, string Id = "", Video? Video = null)
+{
+    internal bool Library => Kind is "history" or "liked" or "playlists" or "later" or "playlist";
+    internal string Title => Kind switch
+    {
+        "history" => "История", "liked" => "Понравившиеся", "playlists" => "Плейлисты", "later" => "Смотреть позже",
+        "subscriptions" => "Подписки", "search" => $"Поиск «{Id}»", "settings" => "Настройки", _ => ""
+    };
 }
 
 public partial class AccountWindow : Window
 {
+    private readonly Preferences prefs = Preferences.Load();
+    private readonly Stack<Route> history = new();
+    private readonly DispatcherTimer noticeTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private CancellationTokenSource scope = new();
+    private Route route = new("home");
+    private bool compact, loggedIn, fetching;
+    private string more = "";
+    private Panel? results;
+    private readonly HashSet<string> displayed = [];
+    private readonly List<Action> resize = [];
+    private double Edge => ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
+    private double CardWidth => D(compact ? "CompactWidth" : "CardWidth");
+
     public AccountWindow()
     {
+        Theme.Apply(prefs.Theme);
         InitializeComponent();
-        RefreshAccount();
+        noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
+        Loaded += (_, _) =>
+        {
+            NetworkChange.NetworkAvailabilityChanged += NetworkChanged;
+            UpdateSize();
+            RefreshAccount();
+        };
+        SizeChanged += (_, _) => UpdateSize();
+        StateChanged += (_, _) =>
+        {
+            MaximizeButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+            Root.Margin = WindowState == WindowState.Maximized ? R<Thickness>("Inset8") : default;
+        };
+        Closed += (_, _) =>
+        {
+            NetworkChange.NetworkAvailabilityChanged -= NetworkChanged;
+            noticeTimer.Stop();
+            scope.Cancel();
+            StopPlayer();
+        };
+        MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.XButton1) Back(); };
     }
 
-    private void RefreshAccount() => DataContext = new AccountViewModel(SessionStore.Current.Load().Length > 0);
-
-    private async void ChangeAccount(object sender, RoutedEventArgs args)
+    private void RefreshAccount()
     {
+        loggedIn = SessionStore.Current.Load().Length > 0;
+        SignIn.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
+        Scroller.Visibility = Actions.Visibility = Brand.Visibility = Nav.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
+        history.Clear();
+        if (loggedIn) Go(new("home"), false);
+        else
+        {
+            scope.Cancel();
+            StopPlayer();
+            Page.Children.Clear();
+            resize.Clear();
+            Solid.Opacity = 1;
+            Scrim.Visibility = Visibility.Collapsed;
+            Offline.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void SignInClick(object sender, RoutedEventArgs e)
+    {
+        if (new LoginWindow { Owner = this }.ShowDialog() == true) RefreshAccount();
+    }
+
+    private void NetworkChanged(object? sender, NetworkAvailabilityEventArgs e) => Dispatcher.InvokeAsync(UpdateNetwork);
+    private void UpdateNetwork() => Offline.Visibility = loggedIn && !NetworkInterface.GetIsNetworkAvailable()
+        ? Visibility.Visible : Visibility.Collapsed;
+
+    private void UpdateSize()
+    {
+        compact = ActualWidth < D("CompactAt");
+        Brand.Margin = new Thickness(Edge, 0, Edge, 0);
+        UpdateNav();
+        foreach (var callback in resize.ToArray()) callback();
+    }
+
+    private void Responsive(Action update) { resize.Add(update); update(); }
+    private void UpdateNav()
+    {
+        Nav.Visibility = loggedIn && !(compact && Query.IsVisible) ? Visibility.Visible : Visibility.Collapsed;
+        var active = route.Library ? Library : route.Kind == "home" ? Home : route.Kind == "subscriptions" ? Subscriptions : null;
+        foreach (Button b in Nav.Children)
+        {
+            b.SetResourceReference(ForegroundProperty, b == active ? "Text" : "TextSecondary");
+            b.SetResourceReference(BorderBrushProperty, b == active ? "Text" : "TransparentBrush");
+        }
+    }
+
+    private void DragHeader(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) Maximize(sender, e);
+        else if (e.LeftButton == MouseButtonState.Pressed) DragMove();
+    }
+
+    private void Minimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Maximize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void Exit(object sender, RoutedEventArgs e) => Close();
+    private void NavigateClick(object sender, RoutedEventArgs e) => Go(new((string)((Button)sender).Tag));
+    private void SettingsClick(object sender, RoutedEventArgs e) => Go(new("settings"));
+    private void Back()
+    {
+        if (history.TryPop(out var previous)) Go(previous, false);
+        else if (loggedIn && route.Kind != "home") Go(new("home"), false);
+    }
+
+    private void Notify(string message)
+    {
+        Message.Text = message;
+        Notice.Visibility = Visibility.Visible;
+        noticeTimer.Stop();
+        noticeTimer.Start();
+    }
+
+    private void Shortcut(object sender, KeyEventArgs e)
+    {
+        if (!loggedIn) return;
+        if (e.Key == Key.Escape && Query.IsVisible) HideQuery();
+        else if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) ShowQuery();
+        else if (Keyboard.FocusedElement is TextBox or PasswordBox) return;
+        else if (e.Key == Key.Escape && fullScreen) FullScreen();
+        else if (e.Key == Key.Escape || (e.SystemKey == Key.Left && Keyboard.Modifiers == ModifierKeys.Alt)) Back();
+        else if (player == null || !player.HandleKey(e.Key)) return;
+        e.Handled = true;
+    }
+
+    private void SearchClick(object sender, RoutedEventArgs e)
+    {
+        if (!Query.IsVisible) ShowQuery();
+        else if (Query.Text.Trim() == "") HideQuery();
+        else Search(Query.Text);
+    }
+
+    private void ShowQuery()
+    {
+        Query.Visibility = Visibility.Visible;
+        UpdateNav();
+        Query.BeginAnimation(WidthProperty, new DoubleAnimation(0, D("FormWidth"), Theme.Motion("PageDuration"))
+            { EasingFunction = R<IEasingFunction>("EaseOut") });
+        Query.Focus();
+        Query.SelectAll();
+        Suggest(null, null);
+    }
+
+    private void HideQuery()
+    {
+        Hints.IsOpen = false;
+        Query.Visibility = Visibility.Collapsed;
+        UpdateNav();
+    }
+
+    private void Suggest(object? sender, TextChangedEventArgs? args)
+    {
+        if (!Query.IsVisible) return;
+        Suggestions.Children.Clear();
+        var names = prefs.Searches.Concat(knownTitles).Where(t => t.Contains(Query.Text.Trim(), StringComparison.CurrentCultureIgnoreCase))
+            .Distinct().Take(6);
+        foreach (var name in names)
+        {
+            var option = ButtonFor(name, () => Search(name));
+            option.HorizontalContentAlignment = HorizontalAlignment.Left;
+            option.Content = new TextBlock { Text = name, MaxWidth = D("CardWidth"), TextTrimming = TextTrimming.CharacterEllipsis };
+            Suggestions.Children.Add(option);
+        }
+        Hints.IsOpen = Suggestions.Children.Count > 0;
+    }
+
+    private readonly List<string> knownTitles = [];
+    private void QueryKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled = true; Search(Query.Text); }
+    }
+    private void Search(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        text = text.Trim();
+        prefs.Searches = prefs.Searches.Prepend(text).Distinct().Take(20).ToArray();
+        prefs.Save();
+        Query.Text = text;
+        Go(new("search", text));
+    }
+
+    private async void Go(Route next, bool remember = true)
+    {
+        if (!loggedIn) return;
+        if (remember && next != route) history.Push(route);
+        HideQuery();
+        if (!restoring && (mini == null || next.Kind == "video")) StopPlayer();
+        route = next;
+        scope.Cancel();
+        scope.Dispose();
+        scope = new();
+        var token = scope.Token;
+        fetching = false;
+        more = "";
+        results = null;
+        displayed.Clear();
+        resize.Clear();
+        Page.Children.Clear();
+        Scroller.ScrollToTop();
+        bool home = next.Kind == "home";
+        Scrim.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
+        Solid.BeginAnimation(OpacityProperty, null);
+        Solid.Opacity = home ? 0 : 1;
+        Page.Margin = home ? default : R<Thickness>("HeaderInset");
+        UpdateNav();
+        UpdateNetwork();
+        Fade(Page, 0, 1);
         try
         {
-            if (DataContext is AccountViewModel { SignedIn: true })
+            if (next.Kind == "settings") { Settings(); return; }
+            if (next.Kind == "video") { await Watch(next.Video!, token); return; }
+            Skeleton(home);
+            var data = await Catalog.Get(next.Kind, next.Id, token: token);
+            if (token.IsCancellationRequested) return;
+            Page.Children.Clear();
+            if (home) await Front(data, token);
+            else
             {
-                IsEnabled = false;
-                await SessionStore.Current.ClearAsync();
+                var body = Body();
+                Heading(body, next, data);
+                results = new WrapPanel { Margin = Gap(right: -16) };
+                body.Children.Add(results);
+                Append(data);
+                if (displayed.Count == 0 && more == "") body.Children.Add(Label("Здесь пока пусто", "Body", "TextSecondary"));
             }
-            else new LoginWindow { Owner = this }.ShowDialog();
         }
-        catch { MessageBox.Show(this, "Не удалось очистить профиль. Повторите выход.", "MonoTube"); }
-        finally
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
         {
-            IsEnabled = true;
-            RefreshAccount();
+            if (token.IsCancellationRequested) return;
+            Page.Children.Clear();
+            resize.Clear();
+            Page.Margin = R<Thickness>("HeaderInset");
+            var body = Body();
+            if (ex is CatalogException { Code: -3 })
+                body.Children.Add(Line(Label("Срок сеанса истёк. "), ButtonFor("Войти", () => SignInClick(this, new()))));
+            else body.Children.Add(Line(Label(ex is CatalogException { Code: -6 } ? "YouTube отклонил запрос." :
+                "Не удалось загрузить страницу.", "Body", "Danger"), ButtonFor("Повторить", () => Go(next, false))));
         }
+    }
+
+    private StackPanel Body()
+    {
+        var body = new StackPanel();
+        Responsive(() => body.Margin = new Thickness(Edge, S(24), Edge, S(48)));
+        Page.Children.Add(body);
+        return body;
+    }
+
+    private void Skeleton(bool front)
+    {
+        if (front) Page.Children.Add(Block("Surface", height: HeroHeight));
+        var wrap = new WrapPanel { Margin = new Thickness(Edge, S(32), 0, 0) };
+        for (int i = 0; i < (front ? 5 : 12); ++i)
+        {
+            var column = new StackPanel { Margin = Gap(right: 16, bottom: 32) };
+            column.Children.Add(Block("Surface", CardWidth, CardWidth * D("ThumbRatio")));
+            var lines = new StackPanel { Margin = Gap(left: 12) };
+            lines.Children.Add(Block("Surface", CardWidth - S(64), S(16)));
+            var second = Block("Surface", CardWidth / 2, S(12));
+            second.Margin = Gap(top: 8);
+            second.HorizontalAlignment = HorizontalAlignment.Left;
+            lines.Children.Add(second);
+            var row = Line(Block("Surface", S(32), S(32), true), lines);
+            row.Margin = Gap(top: 12);
+            column.Children.Add(row);
+            wrap.Children.Add(column);
+        }
+        Page.Children.Add(wrap);
+    }
+
+    private void Heading(StackPanel body, Route next, Feed data)
+    {
+        if (next.Kind == "channel")
+        {
+            if (data.Banner != "")
+            {
+                var banner = Block("Surface", height: D("BannerHeight"));
+                Pictures.Fill(banner, data.Banner, 2000, scope.Token);
+                body.Children.Add(banner);
+            }
+            var avatar = Block("Surface", D("ChannelSize"), D("ChannelSize"), true);
+            Pictures.Fill(avatar, data.Avatar, 192, scope.Token);
+            var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = Gap(24, 0, 24), MaxWidth = D("HeroWidth") };
+            name.Children.Add(Label(data.Title, "H1"));
+            name.Children.Add(Label(data.Subscribers, "Body", "TextSecondary"));
+            var info = Line(avatar, name);
+            ChannelAction(info, next.Id, data);
+            info.Margin = Gap(top: 24, bottom: 32);
+            body.Children.Add(info);
+        }
+        else if (next.Library && next.Kind != "playlist")
+        {
+            var tabs = Line();
+            tabs.Margin = Gap(bottom: 32);
+            foreach (string kind in new[] { "history", "liked", "playlists", "later" })
+            {
+                var tab = new Route(kind);
+                tabs.Children.Add(ButtonFor(tab.Title, () => Go(tab), next.Kind == kind ? "PrimaryButton" : "GhostButton"));
+            }
+            body.Children.Add(tabs);
+        }
+        else
+        {
+            var title = Label(next.Title == "" ? data.Title : next.Title, "H1");
+            title.Margin = Gap(bottom: 24);
+            body.Children.Add(title);
+        }
+    }
+
+    private void Append(Feed data)
+    {
+        if (results == null) return;
+        more = data.Continuation;
+        foreach (var item in data.Items)
+        {
+            if (!displayed.Add(item.Id + "/" + item.PlaylistId)) continue;
+            var card = Card(item);
+            card.Margin = Gap(right: 16, bottom: 32);
+            results.Children.Add(card);
+        }
+    }
+
+    private async void Scrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource != Scroller) return;
+        double opacity = route.Kind == "home" && Scroller.VerticalOffset < 1 ? 0 : 1;
+        if (Solid.Opacity != opacity && e.VerticalChange != 0) Fade(Solid, Solid.Opacity, opacity);
+        if (more == "" || fetching || results == null || Scroller.ScrollableHeight - Scroller.VerticalOffset > CardWidth) return;
+        fetching = true;
+        var token = scope.Token;
+        try
+        {
+            string previous = more;
+            var data = await Catalog.Get(route.Kind, route.Id, more, token);
+            if (token.IsCancellationRequested) return;
+            Append(data);
+            if (previous == more) more = "";
+        }
+        catch { if (!token.IsCancellationRequested) Notify("Не удалось загрузить продолжение ленты."); }
+        finally { if (!token.IsCancellationRequested) fetching = false; }
     }
 }
