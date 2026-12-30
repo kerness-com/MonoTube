@@ -104,46 +104,84 @@ fn checked(
     }
 }
 
-pub fn probe(cookies: &str) -> Result<i32, Failure> {
-    let session_key = ["SAPISID=", "__Secure-3PAPISID=", "__Secure-1PAPISID="]
-        .iter()
-        .find_map(|name| cookies.split("; ").find_map(|s| s.strip_prefix(name)))
-        .filter(|key| !key.is_empty())
-        .ok_or(Failure::Invalid)?;
-    let mut jar = HeaderValue::from_str(cookies).map_err(|_| Failure::Invalid)?;
-    jar.set_sensitive(true);
-    let client = Client::builder()
-        .redirect(Policy::none())
-        .timeout(Duration::from_secs(25))
-        .build()
-        .map_err(|_| Failure::Network)?;
-    let html = checked(client.get(ORIGIN).header(COOKIE, jar.clone()).send())?
-        .text()
-        .map_err(|_| Failure::Network)?;
-    let cfg = config(&html)?;
-    if cfg["LOGGED_IN"] == false {
-        return Err(Failure::SignedOut);
+// Cache only the small bootstrap subset in process memory. No cookie jar or response bodies.
+struct Bootstrap {
+    fingerprint: [u8; 20],
+    fetched: std::time::Instant,
+    data: Value,
+}
+static BOOTSTRAP: std::sync::Mutex<Option<Bootstrap>> = std::sync::Mutex::new(None);
+
+struct Api<'a> {
+    client: Client,
+    jar: HeaderValue,
+    session_key: &'a str,
+    cfg: Value,
+}
+impl<'a> Api<'a> {
+    fn connect(cookies: &'a str) -> Result<Self, Failure> {
+        let session_key = ["SAPISID=", "__Secure-3PAPISID=", "__Secure-1PAPISID="]
+            .iter()
+            .find_map(|name| cookies.split("; ").find_map(|s| s.strip_prefix(name)))
+            .filter(|key| !key.is_empty())
+            .ok_or(Failure::Invalid)?;
+        let mut jar = HeaderValue::from_str(cookies).map_err(|_| Failure::Invalid)?;
+        jar.set_sensitive(true);
+        let client = Client::builder()
+            .redirect(Policy::none())
+            .timeout(Duration::from_secs(25))
+            .build()
+            .map_err(|_| Failure::Network)?;
+        let fingerprint = Sha1::digest(cookies.as_bytes()).into();
+        let mut cache = BOOTSTRAP.lock().map_err(|_| Failure::Network)?;
+        let cfg = if let Some(prev) = cache.as_ref().filter(|b| {
+            b.fingerprint == fingerprint && b.fetched.elapsed() < Duration::from_secs(300)
+        }) {
+            prev.data.clone()
+        } else {
+            let html = checked(client.get(ORIGIN).header(COOKIE, jar.clone()).send())?
+                .text()
+                .map_err(|_| Failure::Network)?;
+            let cfg = config(&html)?;
+            if cfg["LOGGED_IN"] == false {
+                return Err(Failure::SignedOut);
+            }
+            let data = json!({"INNERTUBE_CLIENT_VERSION":cfg["INNERTUBE_CLIENT_VERSION"],"VISITOR_DATA":cfg["VISITOR_DATA"],"LOGGED_IN":cfg["LOGGED_IN"]});
+            *cache = Some(Bootstrap {
+                fingerprint,
+                fetched: std::time::Instant::now(),
+                data: data.clone(),
+            });
+            data
+        };
+        Ok(Self {
+            client,
+            jar,
+            session_key,
+            cfg,
+        })
     }
-    let version = cfg["INNERTUBE_CLIENT_VERSION"]
-        .as_str()
-        .ok_or(Failure::Format)?;
-    let browse = |id: &str| -> Result<Value, Failure> {
+
+    fn post(&self, endpoint: &str, mut body: Value) -> Result<Value, Failure> {
+        let version = self.cfg["INNERTUBE_CLIENT_VERSION"]
+            .as_str()
+            .ok_or(Failure::Format)?;
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| Failure::Invalid)?
             .as_secs();
-        let digest = Sha1::digest(format!("{now} {session_key} {ORIGIN}").as_bytes());
+        let digest = Sha1::digest(format!("{now} {} {ORIGIN}", self.session_key).as_bytes());
         let mut header = HeaderValue::from_str(&format!("SAPISIDHASH {now}_{digest:x}"))
             .map_err(|_| Failure::Invalid)?;
         header.set_sensitive(true);
-        let mut body = json!({"context":{"client":{"clientName":"WEB","clientVersion":version}},"browseId":id});
-        if let Some(visitor) = cfg["VISITOR_DATA"].as_str() {
+        body["context"] = json!({"client":{"clientName":"WEB","clientVersion":version,"hl":"ru"}});
+        if let Some(visitor) = self.cfg["VISITOR_DATA"].as_str() {
             body["context"]["client"]["visitorData"] = json!(visitor);
         }
         let response: Value = checked(
-            client
-                .post(format!("{ORIGIN}/youtubei/v1/browse?prettyPrint=false"))
-                .header(COOKIE, jar.clone())
+            self.client
+                .post(format!("{ORIGIN}/youtubei/v1/{endpoint}?prettyPrint=false"))
+                .header(COOKIE, self.jar.clone())
                 .header(AUTHORIZATION, header)
                 .header("Origin", ORIGIN)
                 .header("X-Origin", ORIGIN)
@@ -158,9 +196,130 @@ pub fn probe(cookies: &str) -> Result<i32, Failure> {
         if signed_out == true {
             return Err(Failure::SignedOut);
         }
-        if signed_out != false && cfg["LOGGED_IN"] != true {
+        if signed_out != false && self.cfg["LOGGED_IN"] != true {
             return Err(Failure::Format);
         }
+        if response.get("error").is_some() {
+            return Err(Failure::Refused);
+        }
+        Ok(response)
+    }
+}
+
+mod catalog;
+
+fn playback_url(raw: &str) -> Result<reqwest::Url, Failure> {
+    let url = reqwest::Url::parse(raw).map_err(|_| Failure::Invalid)?;
+    if url.scheme() != "https"
+        || !matches!(url.host_str(), Some("www.youtube.com" | "s.youtube.com"))
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || !matches!(url.path(), "/api/stats/playback" | "/api/stats/watchtime")
+    {
+        return Err(Failure::Invalid);
+    }
+    Ok(url)
+}
+
+fn watched(api: &Api<'_>, id: &str, input: &Value) -> Result<Value, Failure> {
+    let start = input["start"].as_f64().ok_or(Failure::Invalid)?;
+    let end = input["end"].as_f64().ok_or(Failure::Invalid)?;
+    let nonce = input["nonce"].as_str().ok_or(Failure::Invalid)?;
+    if start < 0.0
+        || end <= start
+        || nonce.len() != 16
+        || !nonce
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Err(Failure::Invalid);
+    }
+    let response = api.post("player", json!({"videoId":id}))?;
+    if response["playabilityStatus"]["status"] != "OK" {
+        return Err(Failure::Refused);
+    }
+    // Report only the continuous interval actually observed in mpv, excluding seeks.
+    for key in ["videostatsPlaybackUrl", "videostatsWatchtimeUrl"] {
+        let raw = response["playbackTracking"][key]["baseUrl"]
+            .as_str()
+            .ok_or(Failure::Format)?;
+        let mut url = playback_url(raw)?;
+        let query: Vec<_> = url
+            .query_pairs()
+            .filter(|(k, _)| !matches!(k.as_ref(), "ver" | "cpn" | "el" | "cmt" | "st" | "et"))
+            .map(|(k, v)| (k.into_owned(), v.into_owned()))
+            .collect();
+        url.query_pairs_mut()
+            .clear()
+            .extend_pairs(query)
+            .append_pair("ver", "2")
+            .append_pair("cpn", nonce)
+            .append_pair("el", "detailpage")
+            .append_pair("cmt", &end.to_string());
+        if key == "videostatsWatchtimeUrl" {
+            url.query_pairs_mut()
+                .append_pair("st", &start.to_string())
+                .append_pair("et", &end.to_string());
+        }
+        let status = api
+            .client
+            .get(url)
+            .header(COOKIE, api.jar.clone())
+            .header("Origin", ORIGIN)
+            .send()
+            .map_err(|_| Failure::Network)?
+            .status();
+        if !status.is_success() {
+            return Err(Failure::Refused);
+        }
+    }
+    Ok(json!({}))
+}
+
+pub fn request(cookies: &str, input: &Value) -> Result<Value, Failure> {
+    let kind = input["kind"].as_str().ok_or(Failure::Invalid)?;
+    let id = input["id"].as_str().unwrap_or_default();
+    let cursor = input["continuation"].as_str().unwrap_or_default();
+    let (endpoint, mut body) = match kind {
+        "profile" => ("account/account_menu", json!({})),
+        "watched"
+            if id.len() == 11
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') =>
+        {
+            return watched(&Api::connect(cookies)?, id, input);
+        }
+        "search" if !id.is_empty() => ("search", json!({"query":id})),
+        "video" | "comments" if id.len() == 11 => ("next", json!({"videoId":id})),
+        _ => {
+            let key = match kind {
+                "home" => "FEwhat_to_watch",
+                "subscriptions" => "FEsubscriptions",
+                "history" => "FEhistory",
+                "liked" => "VLLL",
+                "later" => "VLWL",
+                "playlists" => "FEplaylist_aggregation",
+                "playlist" if !id.is_empty() => &format!("VL{id}"),
+                "channel" if id.starts_with("UC") => id,
+                _ => return Err(Failure::Invalid),
+            };
+            ("browse", json!({"browseId":key}))
+        }
+    };
+    if !cursor.is_empty() {
+        body = json!({"continuation":cursor});
+    }
+    let api = Api::connect(cookies)?;
+    let response = api.post(endpoint, body)?;
+    catalog::parse(kind, &response)
+}
+
+pub fn probe(cookies: &str) -> Result<i32, Failure> {
+    let api = Api::connect(cookies)?;
+    let browse = |id: &str| -> Result<Value, Failure> {
+        let response = api.post("browse", json!({"browseId":id}))?;
         if !response["contents"].is_object() {
             return Err(Failure::Format);
         }
@@ -192,6 +351,19 @@ pub fn probe(cookies: &str) -> Result<i32, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stats_can_only_go_to_youtube() {
+        assert!(playback_url("https://www.youtube.com/api/stats/playback").is_ok());
+        for url in [
+            "http://www.youtube.com/api/stats/playback",
+            "https://www.youtube.com:1234/api/stats/playback",
+            "https://www.youtube.com.example.org/api/stats/playback",
+            "https://www.youtube.com/other",
+        ] {
+            assert!(playback_url(url).is_err());
+        }
+    }
 
     #[test]
     fn accepts_config_with_other_scripts() {

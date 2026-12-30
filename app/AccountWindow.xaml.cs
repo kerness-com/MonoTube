@@ -114,7 +114,11 @@ public partial class AccountWindow : Window
         SignIn.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
         Scroller.Visibility = Actions.Visibility = Brand.Visibility = Nav.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
         history.Clear();
-        if (loggedIn) Go(new("home"), false);
+        if (loggedIn)
+        {
+            Go(new("home"), false);
+            _ = LoadAvatar();
+        }
         else
         {
             scope.Cancel();
@@ -125,6 +129,20 @@ public partial class AccountWindow : Window
             Scrim.Visibility = Visibility.Collapsed;
             Offline.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private int profileVersion;
+    private async Task LoadAvatar()
+    {
+        int version = ++profileVersion;
+        try
+        {
+            var profile = await Catalog.Get("profile");
+            var image = await Pictures.Load(profile.Avatar, 64, default);
+            if (loggedIn && version == profileVersion && image != null)
+                Avatar.Fill = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        }
+        catch (CatalogException) { }
     }
 
     private void SignInClick(object sender, RoutedEventArgs e)

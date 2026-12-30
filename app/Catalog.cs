@@ -56,12 +56,13 @@ internal static class Catalog
     private static extern void monotube_free(nint result);
 
     public static Task<Feed> Get(string kind, string id = "", string continuation = "", CancellationToken token = default) =>
-        Request(new { kind, id, continuation }, token);
+        Request(new { kind, id, continuation }, token, kind == "watched");
 
-    public static Task<Feed> Request(object request, CancellationToken token = default) => Task.Run(() =>
+    public static Task<Feed> Request(object request, CancellationToken token = default, bool domainOnly = false) => Task.Run(() =>
     {
         token.ThrowIfCancellationRequested();
         var items = SessionStore.Current.Load();
+        if (domainOnly) items = items.Where(c => c.Domain == ".youtube.com").ToArray();
         if (items.Length == 0) throw new CatalogException(-3);
         byte[] data = JsonSerializer.SerializeToUtf8Bytes(request, Options);
         byte[] header = Encoding.UTF8.GetBytes(string.Join("; ", items.Select(c => $"{c.Name}={c.Value}")));

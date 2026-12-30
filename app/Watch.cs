@@ -157,6 +157,9 @@ public partial class AccountWindow
         playing = item;
         player = view;
         host.Children.Add(view);
+        bool reported = false;
+        double elapsed = 0;
+        double? lastPosition = null;
         view.ToggleFullScreen += FullScreen;
         view.ToggleMini += ToggleMini;
         view.CloseMini += StopPlayer;
@@ -170,7 +173,16 @@ public partial class AccountWindow
         };
         view.PositionChanged += (pos, duration) =>
         {
-            if (player != view || !double.IsFinite(pos) || !double.IsFinite(duration) || pos < 2 || duration <= 0) return;
+            if (player != view || !double.IsFinite(pos) || !double.IsFinite(duration) || duration <= 0) return;
+            if (lastPosition is double previous && pos - previous is > 0 and < 1) elapsed += pos - previous;
+            else if (lastPosition != pos) elapsed = 0;
+            lastPosition = pos;
+            if (!reported && elapsed >= Math.Min(3, duration / 2))
+            {
+                reported = true;
+                _ = MarkWatched(item.Id, view, Math.Max(0, pos - elapsed), pos);
+            }
+            if (pos < 2) return;
             prefs.Resume[item.Id] = new(pos, duration);
             if ((DateTime.UtcNow - lastSave).TotalSeconds > 10)
             {
@@ -181,6 +193,14 @@ public partial class AccountWindow
         double start = prefs.Resume.TryGetValue(item.Id, out var saved) && saved.Seconds < saved.Duration - 5
             ? saved.Seconds : 0;
         _ = Play(view, item.Id, start);
+    }
+
+    private async Task MarkWatched(string id, PlayerView view, double start, double end)
+    {
+        var nonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))
+            .Replace('+', '-').Replace('/', '_');
+        try { await Catalog.Request(new { kind = "watched", id, nonce, start, end }, domainOnly: true); }
+        catch { if (view == player) Notify("Не удалось передать просмотр в историю YouTube."); }
     }
 
     private async Task Play(PlayerView view, string id, double start)
