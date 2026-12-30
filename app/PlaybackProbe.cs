@@ -1,0 +1,122 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace MonoTube;
+
+internal static class PlaybackProbe
+{
+    private const string Sample = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+
+    // Codes describe stages only. Direct media URLs, tool output and cookies are private.
+    internal static async Task<int> RunAsync(SessionCookie[] cookies)
+    {
+        var result = await ResolveAsync(null);
+        if (result.Code == 22 && cookies.Length > 0)
+        {
+            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MonoTube-v2", Path.GetRandomFileName());
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                {
+                    writer.WriteLine("# Netscape HTTP Cookie File");
+                    foreach (var c in cookies.Where(c => c.Valid))
+                        writer.WriteLine(string.Join("\t", c.Domain, c.Domain.StartsWith('.') ? "TRUE" : "FALSE",
+                            c.Path, c.Secure ? "TRUE" : "FALSE", c.Expires, c.Name, c.Value));
+                }
+                result = await ResolveAsync(path);
+            }
+            finally { File.Delete(path); }
+        }
+        if (result.Code != 0) return result.Code;
+        return await Task.Run(() => Play(result.Url));
+    }
+
+    private static async Task<(int Code, string Url)> ResolveAsync(string? cookiePath)
+    {
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "yt-dlp.exe"))
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = AppContext.BaseDirectory
+        };
+        foreach (var arg in new[] { "--ignore-config", "--no-plugin-dirs", "--no-cookies-from-browser",
+            "--no-playlist", "--no-cache-dir", "--no-progress", "--no-warnings", "--socket-timeout", "15",
+            "--retries", "0", "--js-runtimes", "deno:" + Path.Combine(AppContext.BaseDirectory, "deno.exe"),
+            "--get-url", "-f", "best[ext=mp4]/best" })
+            start.ArgumentList.Add(arg);
+        if (cookiePath != null)
+        {
+            start.ArgumentList.Add("--cookies");
+            start.ArgumentList.Add(cookiePath);
+        }
+        start.ArgumentList.Add(Sample);
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited) process.Kill(true);
+            await process.WaitForExitAsync();
+            return (20, "");
+        }
+        string error = (await errors).ToLowerInvariant();
+        string url = (await output).Trim();
+        if (process.ExitCode != 0)
+        {
+            if (error.Contains("bot") || error.Contains("captcha") || error.Contains("403") || error.Contains("429"))
+                return (21, "");
+            if (error.Contains("sign in") || error.Contains("login required")) return (22, "");
+            if (error.Contains("requested format")) return (23, "");
+            return (24, "");
+        }
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https"
+            || !uri.IdnHost.EndsWith(".googlevideo.com", StringComparison.OrdinalIgnoreCase)
+            || url.Any(char.IsControl)) return (25, "");
+        return (0, url);
+    }
+
+    private static int Play(string url)
+    {
+        var handle = mpv_create();
+        if (handle == 0) return 26;
+        try
+        {
+            foreach (var (name, value) in new[] { ("config","no"), ("terminal","no"), ("load-scripts","no"),
+                ("ytdl","no"), ("mute","yes"), ("title","MonoTube"), ("geometry","640x360"), ("tls-verify","yes") })
+                if (mpv_set_option_string(handle, name, value) < 0) return 26;
+            if (mpv_initialize(handle) < 0 || mpv_command(handle, ["loadfile", url, null]) < 0) return 26;
+            var elapsed = Stopwatch.StartNew();
+            bool started = false;
+            while (elapsed.Elapsed < TimeSpan.FromSeconds(40))
+            {
+                int id = Marshal.ReadInt32(mpv_wait_event(handle, 0.1));
+                if (id is 1 or 7) return 27;
+                if (id == 21) started = true;
+                if (started && mpv_get_property(handle, "time-pos", 5, out double position) >= 0
+                    && position >= 3 && mpv_get_property(handle, "width", 4, out long width) >= 0 && width > 0)
+                    return 0;
+            }
+            return 28;
+        }
+        finally { mpv_terminate_destroy(handle); }
+    }
+
+    private const string Mpv = "libmpv-2";
+    [DllImport(Mpv)] private static extern nint mpv_create();
+    [DllImport(Mpv)] private static extern int mpv_initialize(nint handle);
+    [DllImport(Mpv)] private static extern int mpv_set_option_string(nint handle, string name, string value);
+    [DllImport(Mpv)] private static extern int mpv_command(nint handle,
+        [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string?[] args);
+    [DllImport(Mpv)] private static extern nint mpv_wait_event(nint handle, double timeout);
+    [DllImport(Mpv)] private static extern int mpv_get_property(nint handle, string name, int format, out double value);
+    [DllImport(Mpv)] private static extern int mpv_get_property(nint handle, string name, int format, out long value);
+    [DllImport(Mpv)] private static extern void mpv_terminate_destroy(nint handle);
+}

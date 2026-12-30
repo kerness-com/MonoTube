@@ -7,7 +7,7 @@ public partial class App : Application
 {
     private Mutex? singleInstance;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         try
@@ -22,6 +22,12 @@ public partial class App : Application
                     !LoginWindow.ApprovedHost(new Uri("https://accounts.google.com")))
                     throw new InvalidOperationException();
                 Shutdown(0);
+                return;
+            }
+            if (e.Args.Contains("--probe") || e.Args.Contains("--playback"))
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                Shutdown(await IntegrationProbe.RunAsync(e.Args.Contains("--playback")));
                 return;
             }
             singleInstance = new Mutex(false, @"Local\MonoTube-v2", out bool first);
