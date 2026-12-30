@@ -76,8 +76,8 @@
             </Grid>
             <DockPanel Grid.Row="1" LastChildFill="False">
                 <Button x:Name="Play" Style="{StaticResource Tool}" Content="&#xE768;" ToolTip="Воспроизвести (K)"/>
-                <Button x:Name="Back" Style="{StaticResource Tool}" Content="&#xED3C;" ToolTip="Назад на 10 с (J)"/>
-                <Button x:Name="Forward" Style="{StaticResource Tool}" Content="&#xED3D;" ToolTip="Вперёд на 10 с (L)"/>
+                <Button x:Name="Back" Style="{StaticResource LabelTool}" Width="{StaticResource BarHeight}" Content="−10" ToolTip="Назад на 10 с (J)"/>
+                <Button x:Name="Forward" Style="{StaticResource LabelTool}" Width="{StaticResource BarHeight}" Content="+10" ToolTip="Вперёд на 10 с (L)"/>
                 <StackPanel x:Name="Sound" Orientation="Horizontal" Background="{StaticResource TransparentBrush}">
                     <Button x:Name="Mute" Style="{StaticResource Tool}" Content="&#xE767;" ToolTip="Звук (M)"/>
                     <Grid x:Name="SliderHost" Width="0" ClipToBounds="True">

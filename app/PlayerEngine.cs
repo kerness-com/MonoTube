@@ -154,6 +154,8 @@ internal sealed class PlayerEngine : IDisposable
     {
         var format = Marshal.StringToHGlobalAnsi("bgr0");
         var size = Marshal.AllocHGlobal(16);
+        nint back = 0;
+        int backWidth = 0;
         try
         {
             while (true)
@@ -162,21 +164,25 @@ internal sealed class PlayerEngine : IDisposable
                 if (disposed) break;
                 int nextWidth = targetWidth;
                 if ((mpv_render_context_update(context) & 1) == 0 && nextWidth == width) continue;
+                int nextHeight = nextWidth * 9 / 16;
+                if (nextWidth != backWidth)
+                {
+                    Marshal.FreeHGlobal(back);
+                    back = 0;
+                    back = Marshal.AllocHGlobal(nextWidth * nextHeight * 4);
+                    backWidth = nextWidth;
+                }
+                Marshal.WriteInt32(size, nextWidth);
+                Marshal.WriteInt32(size, 4, nextHeight);
+                Marshal.WriteInt64(size, 8, nextWidth * 4);
+                // mpv waits for presentation time. Keep the previous image readable during that wait.
+                Check(mpv_render_context_render(context,
+                    [new(17, size), new(18, format), new(19, size + 8), new(20, back), default]));
                 lock (bufferLock)
                 {
-                    if (nextWidth != width)
-                    {
-                        width = nextWidth;
-                        height = width * 9 / 16;
-                        Marshal.WriteInt32(size, width);
-                        Marshal.WriteInt32(size, 4, height);
-                        Marshal.WriteInt64(size, 8, width * 4);
-                        Marshal.FreeHGlobal(buffer);
-                        buffer = 0;
-                        buffer = Marshal.AllocHGlobal(width * height * 4);
-                    }
-                    Check(mpv_render_context_render(context,
-                        [new(17, size), new(18, format), new(19, size + 8), new(20, buffer), default]));
+                    (buffer, back) = (back, buffer);
+                    (width, backWidth) = (backWidth, width);
+                    height = nextHeight;
                 }
                 if (Interlocked.Exchange(ref queued, 1) == 0)
                     target.Dispatcher.BeginInvoke(DispatcherPriority.Render, Present);
@@ -187,6 +193,7 @@ internal sealed class PlayerEngine : IDisposable
         {
             Marshal.FreeHGlobal(size);
             Marshal.FreeHGlobal(format);
+            Marshal.FreeHGlobal(back);
             // Do not release the mpv handle while the UI may still poll it after a render error.
             while (!disposed) frame.WaitOne();
             lock (bufferLock) Marshal.FreeHGlobal(buffer);
@@ -197,8 +204,8 @@ internal sealed class PlayerEngine : IDisposable
     private void Present()
     {
         Interlocked.Exchange(ref queued, 0);
-        if (disposed || !Monitor.TryEnter(bufferLock)) return;
-        try
+        if (disposed) return;
+        lock (bufferLock)
         {
             if (target.Source is not WriteableBitmap bitmap || bitmap.PixelWidth != width)
             {
@@ -207,7 +214,6 @@ internal sealed class PlayerEngine : IDisposable
             }
             bitmap.WritePixels(new Int32Rect(0, 0, width, height), buffer, width * height * 4, width * 4);
         }
-        finally { Monitor.Exit(bufferLock); }
     }
 
     public void Dispose()
