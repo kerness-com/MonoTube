@@ -1,0 +1,149 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:local="clr-namespace:MonoTube">
+    <SolidColorBrush x:Key="Sponsor" Color="#E0A84A"/>
+    <SolidColorBrush x:Key="Danger" Color="#E5534B"/>
+    <SolidColorBrush x:Key="TransparentBrush" Color="Transparent"/>
+
+    <sys:Double x:Key="GridStep">8</sys:Double>
+    <sys:Double x:Key="HalfStep">4</sys:Double>
+    <sys:Double x:Key="PageBreakpoint">1280</sys:Double>
+    <Thickness x:Key="PageMargin">48,0</Thickness>
+    <Thickness x:Key="PageMarginCompact">24,0</Thickness>
+    <CornerRadius x:Key="CardRadius">8</CornerRadius>
+    <CornerRadius x:Key="PanelRadius">12</CornerRadius>
+    <CornerRadius x:Key="ButtonRadius">8</CornerRadius>
+    <sys:Double x:Key="ButtonHeight">40</sys:Double>
+    <Thickness x:Key="ButtonPadding">20,0</Thickness>
+    <Thickness x:Key="IconGap">0,0,8,0</Thickness>
+    <Thickness x:Key="FocusThickness">2</Thickness>
+    <Thickness x:Key="FocusMargin">-4</Thickness>
+    <CornerRadius x:Key="FocusRadius">12</CornerRadius>
+    <ScaleTransform x:Key="PressedScale" ScaleX="0.98" ScaleY="0.98"/>
+    <sys:Double x:Key="DisabledOpacity">0.5</sys:Double>
+
+    <Duration x:Key="ButtonHoverDuration">0:0:0.120</Duration>
+    <Duration x:Key="HoverDuration">0:0:0.150</Duration>
+    <Duration x:Key="PageDuration">0:0:0.200</Duration>
+    <Duration x:Key="MenuDuration">0:0:0.160</Duration>
+    <QuadraticEase x:Key="EaseOut" EasingMode="EaseOut"/>
+
+    <FontFamily x:Key="UiFont">Segoe UI Variable, Segoe UI</FontFamily>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <sys:Double x:Key="IconSize">20</sys:Double>
+    <sys:Double x:Key="PlayerIconSize">24</sys:Double>
+    <sys:Double x:Key="BodySize">14</sys:Double>
+
+    <Style x:Key="AppWindow" TargetType="Window">
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontSize" Value="{StaticResource BodySize}"/>
+        <Setter Property="Background" Value="{DynamicResource Bg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style TargetType="Window" BasedOn="{StaticResource AppWindow}"/>
+
+    <local:CompactPageConverter x:Key="CompactPage"/>
+    <Style x:Key="PageLayout" TargetType="Border">
+        <Setter Property="Margin" Value="{StaticResource PageMargin}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window},
+                                   Converter={StaticResource CompactPage}, ConverterParameter={StaticResource PageBreakpoint}}"
+                         Value="True">
+                <Setter Property="Margin" Value="{StaticResource PageMarginCompact}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Body" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontSize" Value="{StaticResource BodySize}"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="LineHeight" Value="20"/>
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+    <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="LineHeight" Value="16"/>
+    </Style>
+    <Style x:Key="H2" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="LineHeight" Value="28"/>
+    </Style>
+    <Style x:Key="H1" TargetType="TextBlock" BasedOn="{StaticResource H2}">
+        <Setter Property="FontSize" Value="28"/>
+        <Setter Property="LineHeight" Value="36"/>
+    </Style>
+    <Style x:Key="Hero" TargetType="TextBlock" BasedOn="{StaticResource H2}">
+        <Setter Property="FontSize" Value="40"/>
+        <Setter Property="LineHeight" Value="48"/>
+    </Style>
+
+    <Style x:Key="GhostButton" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource TransparentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontSize" Value="{StaticResource BodySize}"/>
+        <Setter Property="Height" Value="{StaticResource ButtonHeight}"/>
+        <Setter Property="Padding" Value="{StaticResource ButtonPadding}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Face" RenderTransformOrigin="0.5,0.5">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource ButtonRadius}"/>
+                        <Border Background="{TemplateBinding BorderBrush}" CornerRadius="{StaticResource ButtonRadius}"
+                                Opacity="0" IsHitTestVisible="False" local:Theme.Hover="{TemplateBinding IsMouseOver}"/>
+                        <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}"
+                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <TextBlock x:Name="Glyph" Text="{TemplateBinding local:Theme.Icon}"
+                                       FontFamily="{StaticResource IconFont}" FontSize="{StaticResource IconSize}"
+                                       Margin="{StaticResource IconGap}" VerticalAlignment="Center"/>
+                            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </StackPanel>
+                        <Border x:Name="FocusRing" Visibility="Collapsed" IsHitTestVisible="False"
+                                Margin="{StaticResource FocusMargin}" BorderThickness="{StaticResource FocusThickness}"
+                                BorderBrush="{DynamicResource Primary}" CornerRadius="{StaticResource FocusRadius}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="local:Theme.Icon" Value="{x:Null}">
+                            <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Face" Property="RenderTransform" Value="{StaticResource PressedScale}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Face" Property="Opacity" Value="{StaticResource DisabledOpacity}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryHover}"/>
+    </Style>
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Background" Value="{DynamicResource Secondary}"/>
+    </Style>
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Width" Value="{StaticResource ButtonHeight}"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+        <Setter Property="FontSize" Value="{StaticResource IconSize}"/>
+    </Style>
+    <Style x:Key="PlayerIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="FontSize" Value="{StaticResource PlayerIconSize}"/>
+    </Style>
+</ResourceDictionary>
