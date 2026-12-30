@@ -96,6 +96,7 @@
   </Style.Triggers>
  </Style>
  <Style x:Key="SearchBox" TargetType="TextBox">
+  <Setter Property="SelectionBrush" Value="{DynamicResource TextSecondary}"/>
   <Setter Property="Width" Value="{StaticResource FormWidth}"/>
   <Setter Property="Height" Value="{StaticResource RegularHeight}"/>
   <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -112,5 +113,68 @@
     </ControlTemplate>
    </Setter.Value>
   </Setter>
+ </Style>
+
+ <Style TargetType="Button" BasedOn="{StaticResource GhostButton}"/>
+ <Style TargetType="TextBox" BasedOn="{StaticResource SearchBox}"/>
+ <Style TargetType="ContextMenu">
+  <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+  <Setter Property="Padding" Value="8"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="ContextMenu">
+     <Border Background="{DynamicResource Surface}" Padding="{TemplateBinding Padding}"
+             BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="8">
+      <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+     </Border>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <Style TargetType="MenuItem">
+  <Setter Property="Padding" Value="16,8"/>
+  <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="MenuItem">
+     <Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="8">
+      <ContentPresenter ContentSource="Header"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsChecked" Value="True"><Setter Property="FontWeight" Value="Bold"/><Setter TargetName="Item" Property="Background" Value="{DynamicResource Secondary}"/></Trigger>
+      <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource SurfaceHover}"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <ControlTemplate x:Key="ScrollArea" TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+ <Style TargetType="ScrollBar">
+  <Setter Property="Width" Value="12"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="ScrollBar">
+     <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}">
+      <Track.DecreaseRepeatButton><RepeatButton x:Name="Back" Command="ScrollBar.PageUpCommand" Template="{StaticResource ScrollArea}"/></Track.DecreaseRepeatButton>
+      <Track.Thumb>
+       <Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
+        <Border Margin="3" Background="{DynamicResource TextMuted}" CornerRadius="4" Opacity=".65" x:Name="Grip"/>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="1"/></Trigger></ControlTemplate.Triggers>
+       </ControlTemplate></Thumb.Template></Thumb>
+      </Track.Thumb>
+      <Track.IncreaseRepeatButton><RepeatButton x:Name="Next" Command="ScrollBar.PageDownCommand" Template="{StaticResource ScrollArea}"/></Track.IncreaseRepeatButton>
+     </Track>
+     <ControlTemplate.Triggers>
+      <Trigger Property="Orientation" Value="Horizontal">
+       <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+       <Setter TargetName="Back" Property="Command" Value="ScrollBar.PageLeftCommand"/>
+       <Setter TargetName="Next" Property="Command" Value="ScrollBar.PageRightCommand"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+  <Style.Triggers><Trigger Property="Orientation" Value="Horizontal"><Setter Property="Width" Value="Auto"/><Setter Property="Height" Value="12"/></Trigger></Style.Triggers>
  </Style>
 </ResourceDictionary>
