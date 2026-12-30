@@ -5,7 +5,7 @@
  <s:Double x:Key="WindowMinHeight">640</s:Double>
  <s:Double x:Key="FormWidth">360</s:Double>
  <s:Double x:Key="LogoSize">48</s:Double>
- <s:Double x:Key="HeaderHeight">64</s:Double>
+ <s:Double x:Key="HeaderHeight">72</s:Double>
  <s:Double x:Key="AvatarSize">32</s:Double>
  <s:Double x:Key="WindowButtonWidth">46</s:Double>
  <s:Double x:Key="WindowButtonHeight">32</s:Double>
@@ -54,9 +54,9 @@
  <Thickness x:Key="End16">0,0,16,0</Thickness>
  <Thickness x:Key="Inset8">8</Thickness>
  <Thickness x:Key="Inset24">24</Thickness>
- <Thickness x:Key="HeaderInset">0,64,0,0</Thickness>
+ <Thickness x:Key="HeaderInset">0,72,0,0</Thickness>
  <Thickness x:Key="NoticePadding">20,12</Thickness>
- <Thickness x:Key="NavEnd">0,0,32,0</Thickness>
+ <Thickness x:Key="NavEnd">0,0,4,0</Thickness>
  <Thickness x:Key="NavigationLine">0,0,0,2</Thickness>
  <Thickness x:Key="Horizontal12">12,0</Thickness>
  <LinearGradientBrush x:Key="HeaderShade" StartPoint="0,0" EndPoint="0,1">
@@ -81,11 +81,11 @@
   <Setter Property="Margin" Value="{StaticResource NavEnd}"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
-  <Setter Property="BorderBrush" Value="Transparent"/>
+  <Setter Property="Background" Value="Transparent"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{StaticResource NavigationLine}">
+     <Border Background="{TemplateBinding Background}" Height="40" Padding="12,0" CornerRadius="20">
       <ContentPresenter VerticalAlignment="Center"/>
      </Border>
     </ControlTemplate>
@@ -97,8 +97,8 @@
  </Style>
  <Style x:Key="SearchBox" TargetType="TextBox">
   <Setter Property="SelectionBrush" Value="{DynamicResource TextSecondary}"/>
-  <Setter Property="Width" Value="{StaticResource FormWidth}"/>
-  <Setter Property="Height" Value="{StaticResource RegularHeight}"/>
+
+  <Setter Property="Height" Value="44"/>
   <Setter Property="VerticalContentAlignment" Value="Center"/>
   <Setter Property="Padding" Value="{StaticResource Horizontal12}"/>
   <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
@@ -108,7 +108,7 @@
    <Setter.Value>
     <ControlTemplate TargetType="TextBox">
      <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource ButtonRadius}">
-      <ScrollViewer x:Name="PART_ContentHost"/>
+      <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
      </Border>
     </ControlTemplate>
    </Setter.Value>

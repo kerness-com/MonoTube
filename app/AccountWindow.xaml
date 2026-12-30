@@ -22,8 +22,8 @@
   <Grid x:Name="Header" Height="{StaticResource HeaderHeight}" VerticalAlignment="Top" MouseLeftButtonDown="DragHeader" Background="Transparent">
    <Border x:Name="Scrim" Background="{StaticResource HeaderShade}"/>
    <Border x:Name="Solid" Background="{DynamicResource Bg}"/>
-   <DockPanel LastChildFill="False">
-    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+   <DockPanel LastChildFill="True">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
      <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" ToolTip="Свернуть" Click="Minimize"/>
      <Button Style="{StaticResource ChromeButton}" x:Name="MaximizeButton" Content="&#xE922;" ToolTip="Развернуть" Click="Maximize"/>
      <Button Style="{StaticResource ChromeButton}" Content="&#xE8BB;" ToolTip="Закрыть" Click="Exit"/>
@@ -37,20 +37,21 @@
      <Button x:Name="Library" Content="Библиотека" Tag="history" Style="{StaticResource NavigationButton}" Click="NavigateClick"/>
     </StackPanel>
     <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource End16}">
-     <Grid>
-      <TextBox x:Name="Query" Style="{StaticResource SearchBox}" Visibility="Collapsed" TextChanged="Suggest" KeyDown="QueryKey"/>
-      <Popup x:Name="Hints" PlacementTarget="{Binding ElementName=Query}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-       <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource PanelRadius}" Width="{StaticResource FormWidth}" Padding="{StaticResource Inset8}">
-        <StackPanel x:Name="Suggestions"/>
-       </Border>
-      </Popup>
-     </Grid>
-     <Button Content="&#xE721;" Style="{StaticResource IconButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick"/>
      <Button Content="&#xE713;" Style="{StaticResource IconButton}" ToolTip="Настройки" Click="SettingsClick"/>
      <Button x:Name="Profile" Style="{StaticResource IconButton}" ToolTip="Аккаунт" Click="AccountClick">
       <Ellipse x:Name="Avatar" Width="{StaticResource AvatarSize}" Height="{StaticResource AvatarSize}" Fill="{DynamicResource TextMuted}"/>
      </Button>
     </StackPanel>
+        <Grid MaxWidth="560" Margin="8,0" Visibility="{Binding Visibility, ElementName=Actions}">
+      <TextBox x:Name="Query" Style="{StaticResource SearchBox}" Padding="16,0,48,0" TextChanged="Suggest" KeyDown="QueryKey"/>
+      <Popup x:Name="Hints" PlacementTarget="{Binding ElementName=Query}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+       <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource PanelRadius}" Width="{Binding ActualWidth, ElementName=Query}" Padding="{StaticResource Inset8}">
+        <StackPanel x:Name="Suggestions"/>
+       </Border>
+      </Popup>
+
+     <Button Content="&#xE721;" Style="{StaticResource IconButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick" HorizontalAlignment="Right"/>
+    </Grid>
    </DockPanel>
   </Grid>
   <Border x:Name="Offline" Visibility="Collapsed" Background="{DynamicResource Surface}" VerticalAlignment="Top" Margin="{StaticResource HeaderInset}" Padding="{StaticResource Inset8}">

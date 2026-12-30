@@ -171,7 +171,7 @@ public partial class AccountWindow : Window
     private void UpdateSize()
     {
         compact = ActualWidth < D("CompactAt");
-        Brand.Margin = new Thickness(Edge, 0, Edge, 0);
+        Brand.Margin = new Thickness(Edge, 0, 16, 0);
         UpdateNav();
         foreach (var callback in resize.ToArray()) callback();
     }
@@ -179,12 +179,12 @@ public partial class AccountWindow : Window
     private void Responsive(Action update) { resize.Add(update); update(); }
     private void UpdateNav()
     {
-        Nav.Visibility = loggedIn && !(compact && Query.IsVisible) ? Visibility.Visible : Visibility.Collapsed;
+        Nav.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
         var active = route.Library ? Library : route.Kind == "home" ? Home : route.Kind == "subscriptions" ? Subscriptions : null;
         foreach (Button b in Nav.Children)
         {
             b.SetResourceReference(ForegroundProperty, b == active ? "Text" : "TextSecondary");
-            b.SetResourceReference(BorderBrushProperty, b == active ? "Text" : "TransparentBrush");
+            b.SetResourceReference(BackgroundProperty, b == active ? "Secondary" : "TransparentBrush");
         }
     }
 
@@ -248,7 +248,7 @@ public partial class AccountWindow : Window
     private void SearchClick(object sender, RoutedEventArgs e)
     {
         if (!Query.IsVisible) ShowQuery();
-        else if (Query.Text.Trim() == "") HideQuery();
+        else if (Query.Text.Trim() == "") ShowQuery();
         else Search(Query.Text);
     }
 
@@ -256,8 +256,6 @@ public partial class AccountWindow : Window
     {
         Query.Visibility = Visibility.Visible;
         UpdateNav();
-        Query.BeginAnimation(WidthProperty, new DoubleAnimation(0, D("FormWidth"), Theme.Motion("PageDuration"))
-            { EasingFunction = R<IEasingFunction>("EaseOut") });
         Query.Focus();
         Query.SelectAll();
         Suggest(null, null);
@@ -266,7 +264,7 @@ public partial class AccountWindow : Window
     private void HideQuery()
     {
         Hints.IsOpen = false;
-        Query.Visibility = Visibility.Collapsed;
+        Keyboard.ClearFocus();
         UpdateNav();
     }
 
