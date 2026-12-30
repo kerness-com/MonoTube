@@ -1,0 +1,11 @@
+/.tools/
+/out/
+**/bin/
+**/obj/
+/core/target/
+.vs/
+*.user
+*.log
+*.dpapi
+*.cookies
+.env*
