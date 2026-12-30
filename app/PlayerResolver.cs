@@ -18,6 +18,11 @@ internal static class PlayerResolver
     private static readonly Dictionary<(string, int), Pending> Links = [];
     private static CancellationTokenSource lifetime = new();
 
+    internal static void Invalidate(string id, int quality)
+    {
+        lock (Links) Links.Remove((id, quality));
+    }
+
     internal static void Clear()
     {
         lock (Links)

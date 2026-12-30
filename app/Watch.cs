@@ -293,6 +293,7 @@ public partial class AccountWindow
     private void FullScreen()
     {
         if (player == null) return;
+        nint monitor = MonitorFromWindow(new WindowInteropHelper(mini ?? this).Handle, 2);
         if (mini != null) { ToggleMini(); if (player == null) return; }
         nint hwnd = new WindowInteropHelper(this).Handle;
         if (fullScreen)
@@ -311,7 +312,7 @@ public partial class AccountWindow
         else
         {
             var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-            if (!GetMonitorInfoW(MonitorFromWindow(hwnd, 2), ref info)) return;
+            if (!GetMonitorInfoW(monitor, ref info)) return;
             var r = info.Bounds;
             previousState = WindowState;
             previousResize = ResizeMode;

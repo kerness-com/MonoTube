@@ -148,7 +148,20 @@ public partial class AccountWindow : Window
 
     private void SignInClick(object sender, RoutedEventArgs e)
     {
-        if (new LoginWindow { Owner = this }.ShowDialog() == true) RefreshAccount();
+        if (new LoginWindow { Owner = this }.ShowDialog() != true) return;
+        StopPlayer();
+        PlayerResolver.Clear();
+        Pictures.Clear();
+        if (loggedIn)
+        {
+            prefs.Resume.Clear();
+            prefs.Searches = [];
+            prefs.Save();
+            knownTitles.Clear();
+            Query.Clear();
+            Avatar.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextMuted");
+        }
+        RefreshAccount();
     }
 
     private void NetworkChanged(object? sender, NetworkAvailabilityEventArgs e) => Dispatcher.InvokeAsync(UpdateNetwork);

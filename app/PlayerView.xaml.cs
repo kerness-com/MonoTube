@@ -85,7 +85,11 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Rate.Click += (_, _) => Choose(Rate, Speeds, speed, SpeedText, SetSpeed);
         Quality.Click += (_, _) => Choose(Quality, Qualities, quality, QualityText,
             async q => { if (q != quality) { quality = q; await LoadAsync(position); } });
-        Retry.Click += async (_, _) => await LoadAsync(resume);
+        Retry.Click += async (_, _) =>
+        {
+            PlayerResolver.Invalidate(videoId, quality);
+            await LoadAsync(resume);
+        };
         Track.MouseLeftButtonDown += (_, e) => { scrubbing = Track.CaptureMouse(); Hover(e); };
         Track.MouseMove += (_, e) => Hover(e);
         Track.MouseLeftButtonUp += (_, e) =>
@@ -194,7 +198,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         if (!current.Loaded || scrubbing || current.Buffering) return;
         position = resume = current.Position;
         DrawProgress();
-        if (duration <= 0) return;
+        if (duration <= 0 || paused) return;
         CheckSponsors();
         PositionChanged?.Invoke(position, duration);
     }
