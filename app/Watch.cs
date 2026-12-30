@@ -26,7 +26,11 @@ public partial class AccountWindow
     {
         var frame = new Grid { Background = R<Brush>("VideoBlack") };
         viewport = frame;
-        Responsive(() => frame.Height = Math.Min(Root.ActualWidth * D("ThumbRatio"), Root.ActualHeight * D("PlayerRatio")));
+        Responsive(() =>
+        {
+            frame.Margin = new Thickness(Edge, 0, Edge, 0);
+            frame.Height = Math.Min(Math.Max(0, Root.ActualWidth - 2 * Edge) * D("ThumbRatio"), Root.ActualHeight * D("PlayerRatio"));
+        });
         Page.Children.Add(frame);
         if (restoring && player != null)
         {
@@ -70,9 +74,29 @@ public partial class AccountWindow
             person.MouseLeftButtonUp += (_, args) => { args.Handled = true; Go(new("channel", channelId)); };
         }
         var channel = Line(person);
-        ChannelAction(channel, channelId, data);
+        void AddAction(Panel parent, string label, string kind, string id)
+        {
+            var button = ButtonFor(label, () => { }, "SecondaryButton");
+            button.Margin = Gap(right: 8, bottom: 8);
+            button.Click += async (_, _) =>
+            {
+                button.IsEnabled = false;
+                try
+                {
+                    await Catalog.Get(kind, id, token: token);
+                    Notify(label + " — готово");
+                }
+                catch (OperationCanceledException) { }
+                catch { Notify("Не удалось выполнить действие «" + label + "»"); }
+                finally { button.IsEnabled = true; }
+            };
+            parent.Children.Add(button);
+        }
+        if (channelId != "") AddAction(channel, "Подписаться", "subscribe", channelId);
         var toolbar = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        VideoActions(toolbar, item, data);
+        AddAction(toolbar, "Нравится", "like", item.Id);
+        AddAction(toolbar, "Не нравится", "dislike", item.Id);
+        AddAction(toolbar, "Смотреть позже", "saveLater", item.Id);
         toolbar.Children.Add(ButtonFor("Мини-плеер", ToggleMini, icon: "\uE8A7"));
         var controls = new WrapPanel();
         controls.Children.Add(channel);
@@ -114,7 +138,7 @@ public partial class AccountWindow
         {
             Grid.SetColumn(side, compact ? 0 : 1);
             Grid.SetRow(side, compact ? 1 : 0);
-            side.Width = compact ? double.NaN : D("SideWidth");
+            side.Width = compact ? double.NaN : CardWidth + 16;
             side.Margin = compact ? Gap(top: 32) : Gap(left: 32);
         });
         body.Children.Add(columns);

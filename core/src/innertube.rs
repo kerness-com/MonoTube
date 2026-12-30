@@ -282,6 +282,25 @@ pub fn request(cookies: &str, input: &Value) -> Result<Value, Failure> {
     let id = input["id"].as_str().unwrap_or_default();
     let cursor = input["continuation"].as_str().unwrap_or_default();
     let (endpoint, mut body) = match kind {
+        "like" | "dislike" | "saveLater" | "subscribe" => {
+            let (path, payload) = match kind {
+                "subscribe" if id.starts_with("UC") && id.len() == 24 =>
+                    ("subscription/subscribe", json!({"channelIds":[id]})),
+                "saveLater" if id.len() == 11 => ("browse/edit_playlist", json!({
+                    "playlistId":"WL", "actions":[{"action":"ACTION_ADD_VIDEO","addedVideoId":id}]
+                })),
+                "like" | "dislike" if id.len() == 11 => (
+                    if kind == "like" { "like/like" } else { "like/dislike" },
+                    json!({"target":{"videoId":id}}),
+                ),
+                _ => return Err(Failure::Invalid),
+            };
+            let response = Api::connect(cookies)?.post(path, payload)?;
+            if response["status"].as_str().is_some_and(|s| s != "STATUS_SUCCEEDED") {
+                return Err(Failure::Refused);
+            }
+            return Ok(json!({"items":[]}));
+        }
         "profile" => ("account/account_menu", json!({})),
         "watched"
             if id.len() == 11
