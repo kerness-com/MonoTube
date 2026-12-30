@@ -93,10 +93,11 @@ internal sealed partial class PlayerView
         if (scrubbing) { position = seconds; DrawProgress(); }
         PreviewTime.Text = Time(seconds);
         Preview.Visibility = Visibility.Visible;
-        var origin = Track.TranslatePoint(new Point(Track.ActualWidth * fraction, 0), this);
+        UpdateOverlays();
+        var origin = Track.TranslatePoint(new Point(Track.ActualWidth * fraction, 0), Overlay);
         double center = Math.Clamp(origin.X, Still.Width / 2, Math.Max(Still.Width / 2, ActualWidth - Still.Width / 2));
         Preview.Measure(new Size(Still.Width, double.PositiveInfinity));
-        Preview.RenderTransform = new TranslateTransform(center - Still.Width / 2, origin.Y - Preview.DesiredSize.Height);
+        Preview.RenderTransform = new TranslateTransform(center - Still.Width / 2, Overlay.Height - ActualBarHeight() - Preview.DesiredSize.Height);
         if (storyboard is not { } board) { Still.Source = null; return; }
 
         int index = 0;
@@ -137,6 +138,6 @@ internal sealed partial class PlayerView
         Still.Source = new CroppedBitmap(cachedSheet, new Int32Rect(tileIndex % board.Columns * width,
             tileIndex / board.Columns * height, width, height));
         Preview.Measure(new Size(Still.Width, double.PositiveInfinity));
-        Preview.RenderTransform = new TranslateTransform(center - Still.Width / 2, origin.Y - Preview.DesiredSize.Height);
+        Preview.RenderTransform = new TranslateTransform(center - Still.Width / 2, Overlay.Height - ActualBarHeight() - Preview.DesiredSize.Height);
     }
 }

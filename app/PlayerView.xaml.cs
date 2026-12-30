@@ -10,6 +10,7 @@ namespace MonoTube;
 internal sealed partial class PlayerView : UserControl, IDisposable
 {
     public event Action? ToggleFullScreen, ToggleMini, CloseMini, Ended, MediaReady;
+    public event Action? PlaybackInterrupted;
     public event Action<double, double>? PositionChanged;
     public event Action<string>? Failed;
     public string? SubtitleUrl { get; private set; }
@@ -25,6 +26,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     private bool paused, muted, mini, fullscreen, disposed, captions, attached, ended, scrubbing;
     private long lastInput;
     private ContextMenu? menu;
+    private Window? owner;
 
     public bool IsMini
     {
@@ -47,23 +49,23 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     public PlayerView()
     {
         InitializeComponent();
+        PresentationSource.AddSourceChangedHandler(this, SourceChanged);
+        LayoutUpdated += LayoutChanged;
         timer.Tick += (_, _) => Tick();
+        Overlay.MouseMove += (_, _) => Reveal();
+        Overlay.MouseEnter += (_, _) => Reveal();
+        Overlay.MouseLeftButtonDown += SurfaceDown;
+        Overlay.MouseWheel += (_, e) =>
+        {
+            e.Handled = true;
+            Surface.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+                { RoutedEvent = Mouse.MouseWheelEvent });
+        };
+        Surface.MouseLeftButtonDown += SurfaceDown;
         MouseMove += (_, _) => Reveal();
         MouseEnter += (_, _) => Reveal();
-        MouseLeave += (_, _) => UpdateVisibility();
-        SizeChanged += (_, _) => engine?.Resize(ActualWidth);
+        MouseLeave += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, UpdateVisibility);
         Track.SizeChanged += (_, _) => { DrawProgress(); DrawMarks(); };
-        Surface.MouseLeftButtonDown += (_, e) =>
-        {
-            if (mini) return; // Mini window owns drag and double click.
-            if (e.ClickCount == 1) TogglePause();
-            if (e.ClickCount == 2)
-            {
-                TogglePause();
-                ToggleFullScreen?.Invoke();
-            }
-            e.Handled = true;
-        };
         Play.Click += (_, _) => TogglePause();
         MiniPlay.Click += (_, _) => TogglePause();
         Back.Click += (_, _) => Seek(position - 10);
@@ -115,13 +117,13 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     private async Task LoadAsync(double start)
     {
         if (disposed) return;
+        PlaybackInterrupted?.Invoke();
         Stop();
         request = new();
         var token = request.Token;
         position = resume = start;
         ended = attached = false;
         SubtitleUrl = null;
-        Video.Source = null;
         Failure.Visibility = Visibility.Collapsed;
         Spinner.Visibility = Visibility.Visible;
         UpdateButtons();
@@ -156,7 +158,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     {
         SubtitleUrl = source.Subtitle;
         storyboard = source.Preview;
-        engine = new PlayerEngine(Video, source, resume, speed, muted ? 0 : volume, paused);
+        engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
         UpdateButtons();
     }
 
@@ -224,8 +226,10 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     public void Dispose()
     {
         disposed = true;
+        PresentationSource.RemoveSourceChangedHandler(this, SourceChanged);
+        LayoutUpdated -= LayoutChanged;
+        Disconnect();
         Stop();
-        Video.Source = null;
         ((RotateTransform)Spinner.RenderTransform).BeginAnimation(RotateTransform.AngleProperty, null);
     }
 
@@ -233,6 +237,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     {
         if (ended) { paused = false; _ = LoadAsync(0); return; }
         paused = !paused;
+        if (paused) PlaybackInterrupted?.Invoke();
         engine?.Command("set", "pause", paused ? "yes" : "no");
         UpdateButtons();
         Reveal();
@@ -242,7 +247,8 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     {
         if (engine == null || duration <= 0 || !double.IsFinite(seconds)) return;
         position = Math.Clamp(seconds, 0, duration);
-        engine.Command("seek", PlayerEngine.Number(position), "absolute+exact");
+        PlaybackInterrupted?.Invoke();
+        engine.Command("seek", PlayerEngine.Number(position), "absolute+keyframes");
         DrawProgress();
         Reveal();
     }
@@ -306,10 +312,94 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             || Environment.TickCount64 - lastInput < 2500;
         Cursor = show ? null : Cursors.None;
         Bar.Visibility = VisibleIf(!mini && show && !failed);
-        Compact.Visibility = VisibleIf(mini && IsMouseOver);
+        Compact.Visibility = VisibleIf(mini && (IsMouseOver || Overlay.IsMouseOver));
         MiniPlay.Visibility = VisibleIf(!failed && Spinner.Visibility != Visibility.Visible);
         Shade.Visibility = VisibleIf(!mini && show);
         if (!show) HidePreview();
+        UpdateOverlays();
+    }
+
+    private void SurfaceDown(object sender, MouseButtonEventArgs e)
+    {
+        if (mini || e.Handled || Track.IsMouseOver || Sound.IsMouseOver || Failure.IsVisible) return;
+        if (e.ClickCount == 1) TogglePause();
+        if (e.ClickCount == 2)
+        {
+            TogglePause();
+            ToggleFullScreen?.Invoke();
+        }
+        e.Handled = true;
+    }
+
+    private void Disconnect()
+    {
+        ToolsPopup.IsOpen = BusyPopup.IsOpen = false;
+        if (menu != null) menu.IsOpen = false;
+        if (owner == null) return;
+        owner.LocationChanged -= Moved;
+        owner.StateChanged -= Moved;
+        owner.Activated -= Moved;
+        owner.Deactivated -= Moved;
+        owner = null;
+    }
+
+    private void SourceChanged(object sender, SourceChangedEventArgs e)
+    {
+        Disconnect();
+        if (e.NewSource?.RootVisual is not Window window) return;
+        owner = window;
+        owner.LocationChanged += Moved;
+        owner.StateChanged += Moved;
+        owner.Activated += Moved;
+        owner.Deactivated += Moved;
+        UpdateOverlays();
+    }
+
+    private void Moved(object? sender, EventArgs e)
+    {
+        // WPF Popup doesn't track moves of its parent HWND. Changing the offset
+        // forces WPF to re-evaluate PlacementTarget even when layout is unchanged.
+        if (ToolsPopup.IsOpen) ToolsPopup.HorizontalOffset = ToolsPopup.HorizontalOffset == 0 ? .01 : 0;
+        if (BusyPopup.IsOpen) BusyPopup.VerticalOffset += .01;
+        UpdateOverlays();
+    }
+
+    private void LayoutChanged(object? sender, EventArgs e) => UpdateOverlays();
+    private double ActualBarHeight() => Bar.ActualHeight + Bar.Margin.Bottom;
+    private double previousClip;
+
+    private void UpdateOverlays()
+    {
+        if (disposed || owner == null || !IsVisible || ActualWidth <= 0 || ActualHeight <= 0 ||
+            owner.WindowState == WindowState.Minimized || !owner.IsActive && !mini)
+        {
+            ToolsPopup.IsOpen = BusyPopup.IsOpen = false;
+            return;
+        }
+        double clip = PlayerHost.ClippedTop(this);
+        double visible = Math.Max(0, ActualHeight - clip);
+        bool showControls = Bar.Visibility == Visibility.Visible || Compact.Visibility == Visibility.Visible
+            || Undo.Visibility == Visibility.Visible;
+        if (showControls && visible > 0 && visible >= Math.Min(ActualHeight, ActualBarHeight()))
+        {
+            // The layered window covers just the controls, with extra room only
+            // while a storyboard is visible. During playback it closes entirely.
+            double height = mini ? ActualHeight : Shade.Height;
+            if (Preview.Visibility == Visibility.Visible)
+                height = Math.Max(height, ActualBarHeight() + Still.Width * 9 / 16 + PreviewTime.ActualHeight + 16);
+            Overlay.Width = ActualWidth;
+            Overlay.Height = Math.Min(visible, height);
+            ToolsPopup.VerticalOffset = ActualHeight - Overlay.Height;
+            ToolsPopup.IsOpen = true;
+        }
+        else ToolsPopup.IsOpen = false;
+        BusyPopup.HorizontalOffset = (ActualWidth - Spinner.Width) / 2;
+        BusyPopup.VerticalOffset = (ActualHeight - Spinner.Height) / 2;
+        BusyPopup.IsOpen = Spinner.Visibility == Visibility.Visible && BusyPopup.VerticalOffset >= clip;
+        if (previousClip == clip) return;
+        previousClip = clip;
+        if (ToolsPopup.IsOpen) ToolsPopup.HorizontalOffset = ToolsPopup.HorizontalOffset == 0 ? .01 : 0;
+        if (BusyPopup.IsOpen) BusyPopup.HorizontalOffset += .01;
     }
 
     private static string SpeedText(double value) => $"{value:0.##}×";

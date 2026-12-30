@@ -58,8 +58,10 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid Background="{StaticResource Black}">
-        <Image x:Name="Video" Stretch="Uniform" IsHitTestVisible="False"/>
         <Border x:Name="Surface" Background="{StaticResource TransparentBrush}"/>
+        <Popup x:Name="ToolsPopup" Placement="Relative" PlacementTarget="{Binding ElementName=Surface}"
+               AllowsTransparency="True" StaysOpen="True">
+        <Grid x:Name="Overlay" Background="{StaticResource TransparentBrush}" ClipToBounds="True">
         <Border x:Name="Shade" Height="{StaticResource FadeHeight}" VerticalAlignment="Bottom"
                 Background="{StaticResource Fade}" IsHitTestVisible="False"/>
         <Grid x:Name="Bar" Margin="{StaticResource BarPadding}" VerticalAlignment="Bottom">
@@ -117,11 +119,16 @@
         </Border>
         <Button x:Name="Undo" Content="Пропущена реклама · Вернуть" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Style="{StaticResource GhostButton}" Background="{StaticResource Scrim}" Margin="{StaticResource UndoMargin}" Visibility="Collapsed"/>
+        </Grid>
+        </Popup>
+        <Popup x:Name="BusyPopup" Placement="Relative" PlacementTarget="{Binding ElementName=Surface}"
+               AllowsTransparency="True" StaysOpen="True" IsHitTestVisible="False">
         <Path x:Name="Spinner" Data="M 20 2 A 18 18 0 1 1 2 20" Width="{StaticResource ButtonHeight}" Height="{StaticResource ButtonHeight}"
               Stroke="{StaticResource Primary}" StrokeThickness="{StaticResource TrackSize}" Visibility="Collapsed"
               RenderTransformOrigin=".5,.5" IsHitTestVisible="False">
             <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
         </Path>
+        </Popup>
         <StackPanel x:Name="Failure" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock x:Name="Message" Style="{StaticResource Body}" TextAlignment="Center" Margin="{StaticResource HoverPadding}"/>
             <Button x:Name="Retry" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Content="Повторить"/>
