@@ -11,7 +11,7 @@ try {
     $standalone = $SelfContained.IsPresent.ToString().ToLowerInvariant()
     dotnet publish app/MonoTube.csproj -c Release -r win-x64 --self-contained $standalone -o $output -p:RestoreLockedMode=true
     if ($LASTEXITCODE) { throw 'WPF publish failed' }
-    & "./$output/yt-dlp.exe" --ignore-config --no-plugin-dirs --version
+    & "./$output/yt-dlp/yt-dlp.exe" --ignore-config --no-plugin-dirs --version
     if ($LASTEXITCODE) { throw 'yt-dlp unavailable' }
     & "./$output/deno.exe" --version
     if ($LASTEXITCODE) { throw 'Deno unavailable' }

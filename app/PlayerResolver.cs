@@ -38,7 +38,7 @@ internal static class PlayerResolver
     {
         try
         {
-            await Task.Delay(450, token);
+            await Task.Delay(180, token);
             await ResolveAsync(id, quality, token, true);
         }
         catch (OperationCanceledException) { }

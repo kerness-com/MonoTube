@@ -20,7 +20,8 @@ function Expand-Asset($name, $folder, $check) {
     }
 }
 
-Get-VerifiedAsset 'yt-dlp.exe' 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe' '4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6'
+Get-VerifiedAsset 'yt-dlp_win.zip' 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_win.zip' '838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7'
+Expand-Asset yt-dlp_win.zip yt-dlp-2026.12.12 yt-dlp.exe
 Get-VerifiedAsset 'deno.zip' 'https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-pc-windows-msvc.zip' 'a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d'
 Get-VerifiedAsset 'mpv.7z' 'https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-dev-x86_64-20261210-git-afd386480c.7z' '9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5'
 Expand-Asset deno.zip deno deno.exe

@@ -62,7 +62,7 @@ public partial class AccountWindow
             update.IsEnabled = false;
             try
             {
-                var info = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(AppContext.BaseDirectory, "yt-dlp.exe"))
+                var info = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(AppContext.BaseDirectory, "yt-dlp", "yt-dlp.exe"))
                 {
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
                     RedirectStandardOutput = true, WorkingDirectory = AppContext.BaseDirectory,

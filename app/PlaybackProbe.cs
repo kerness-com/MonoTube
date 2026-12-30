@@ -46,7 +46,7 @@ internal static class PlaybackProbe
     private static async Task<(int Code, string Url)> ResolveAsync(string input, string[] args, CancellationToken token, string? cookiePath)
     {
         token.ThrowIfCancellationRequested();
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "yt-dlp.exe"))
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "yt-dlp", "yt-dlp.exe"))
         {
             CreateNoWindow = true,
             UseShellExecute = false,
@@ -55,7 +55,8 @@ internal static class PlaybackProbe
             WorkingDirectory = AppContext.BaseDirectory
         };
         foreach (var arg in new[] { "--ignore-config", "--no-plugin-dirs", "--no-cookies-from-browser",
-            "--no-playlist", "--no-cache-dir", "--no-progress", "--no-warnings", "--socket-timeout", "15",
+            "--no-playlist", "--cache-dir",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonoTube", "yt-dlp-cache"), "--no-progress", "--no-warnings", "--socket-timeout", "15",
             "--retries", "0", "--js-runtimes", "deno:" + Path.Combine(AppContext.BaseDirectory, "deno.exe"),
             "--encoding", "utf-8" }.Concat(args))
             start.ArgumentList.Add(arg);
