@@ -28,7 +28,12 @@ public partial class AccountWindow
         viewport = frame;
         Responsive(() => frame.Height = Math.Min(Root.ActualWidth * D("ThumbRatio"), Root.ActualHeight * D("PlayerRatio")));
         Page.Children.Add(frame);
-        BeginPlayback(item, frame);
+        if (restoring && player != null)
+        {
+            restoring = false;
+            frame.Children.Add(player);
+        }
+        else BeginPlayback(item, frame);
         var body = Body();
         var name = Label(item.Title, "H1");
         name.TextWrapping = TextWrapping.Wrap;
@@ -307,9 +312,10 @@ public partial class AccountWindow
                 && Mouse.Captured == null) window.DragMove();
         };
         window.Show();
-        if (viewport != null)
+        if (route.Kind == "video")
         {
             viewport = null;
+            while (history.TryPeek(out var entry) && entry.Kind == "video") history.Pop();
             Back();
         }
     }

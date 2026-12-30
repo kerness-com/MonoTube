@@ -185,6 +185,11 @@ public partial class AccountWindow : Window
     private void Shortcut(object sender, KeyEventArgs e)
     {
         if (!loggedIn) return;
+        if (sender == mini)
+        {
+            e.Handled = player?.HandleKey(e.Key) == true;
+            return;
+        }
         if (e.Key == Key.Escape && Query.IsVisible) HideQuery();
         else if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) ShowQuery();
         else if (Keyboard.FocusedElement is TextBox or PasswordBox) return;
