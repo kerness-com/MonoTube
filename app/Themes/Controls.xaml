@@ -33,7 +33,7 @@
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <sys:Double x:Key="IconSize">20</sys:Double>
     <sys:Double x:Key="PlayerIconSize">24</sys:Double>
-    <sys:Double x:Key="BodySize">14</sys:Double>
+    <sys:Double x:Key="BodySize">16</sys:Double>
 
     <Style x:Key="AppWindow" TargetType="Window">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
@@ -59,22 +59,22 @@
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
         <Setter Property="FontSize" Value="{StaticResource BodySize}"/>
         <Setter Property="FontWeight" Value="Normal"/>
-        <Setter Property="LineHeight" Value="20"/>
+        <Setter Property="LineHeight" Value="24"/>
         <Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
     </Style>
     <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource Body}">
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="LineHeight" Value="16"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="LineHeight" Value="20"/>
     </Style>
     <Style x:Key="H2" TargetType="TextBlock" BasedOn="{StaticResource Body}">
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="FontSize" Value="20"/>
-        <Setter Property="LineHeight" Value="28"/>
+        <Setter Property="FontSize" Value="24"/>
+        <Setter Property="LineHeight" Value="32"/>
     </Style>
     <Style x:Key="H1" TargetType="TextBlock" BasedOn="{StaticResource H2}">
-        <Setter Property="FontSize" Value="28"/>
-        <Setter Property="LineHeight" Value="36"/>
+        <Setter Property="FontSize" Value="32"/>
+        <Setter Property="LineHeight" Value="40"/>
     </Style>
     <Style x:Key="Hero" TargetType="TextBlock" BasedOn="{StaticResource H2}">
         <Setter Property="FontSize" Value="40"/>
