@@ -85,6 +85,7 @@ public partial class AccountWindow : Window
     {
         Theme.Apply(prefs.Theme);
         InitializeComponent();
+        SourceInitialized += (_, _) => ((System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this)).AddHook(MaximizeBounds);
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
         Loaded += (_, _) =>
         {
@@ -96,7 +97,6 @@ public partial class AccountWindow : Window
         StateChanged += (_, _) =>
         {
             MaximizeButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
-            Root.Margin = WindowState == WindowState.Maximized ? R<Thickness>("Inset8") : default;
         };
         Closed += (_, _) =>
         {
@@ -104,6 +104,7 @@ public partial class AccountWindow : Window
             noticeTimer.Stop();
             scope.Cancel();
             StopPlayer();
+            PlayerResolver.Clear();
         };
         MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.XButton1) Back(); };
     }
@@ -186,6 +187,20 @@ public partial class AccountWindow : Window
     private void Exit(object sender, RoutedEventArgs e) => Close();
     private void NavigateClick(object sender, RoutedEventArgs e) => Go(new((string)((Button)sender).Tag));
     private void SettingsClick(object sender, RoutedEventArgs e) => Go(new("settings"));
+    private void AccountClick(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = Profile, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        menu.SetResourceReference(BackgroundProperty, "Surface");
+        menu.SetResourceReference(ForegroundProperty, "Text");
+        foreach (var (name, handler) in new (string, Action)[] {
+            ("Библиотека", () => Go(new("history"))), ("Настройки", () => Go(new("settings"))), ("Выйти", SignOut) })
+        {
+            var item = new MenuItem { Header = name, Padding = Gap(12, 8, 12, 8) };
+            item.Click += (_, _) => handler();
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
     private void Back()
     {
         if (history.TryPop(out var previous)) Go(previous, false);

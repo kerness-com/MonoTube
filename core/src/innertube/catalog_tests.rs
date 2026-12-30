@@ -1,6 +1,12 @@
 use super::*;
 
 #[test]
+fn description_drops_adjacent_duplicate_lines_only() {
+    let data = json!({"content":"Intro\nIntro \n\n\nSecond\nIntro"});
+    assert_eq!(description(&data), "Intro\n\nSecond\nIntro");
+}
+
+#[test]
 fn extracts_metadata_without_ads_and_shorts() {
     let lock = json!({"lockupViewModel":{
         "contentId":"abcdefghijk","contentType":"LOCKUP_CONTENT_TYPE_VIDEO",

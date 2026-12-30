@@ -85,6 +85,7 @@ public partial class AccountWindow
         try
         {
             StopPlayer();
+            PlayerResolver.Clear();
             prefs.Resume.Clear();
             prefs.Searches = [];
             prefs.Save();

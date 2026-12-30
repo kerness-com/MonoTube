@@ -14,12 +14,71 @@ internal static class PlayerResolver
         internal Storyboard? Preview => preview;
     }
 
-    internal static async Task<(int Code, Media? Source)> ResolveAsync(string id, int quality, CancellationToken token)
+    private sealed record Pending(Task<(int Code, Media? Source)> Task, DateTime Started, bool Anonymous);
+    private static readonly Dictionary<(string, int), Pending> Links = [];
+    private static CancellationTokenSource lifetime = new();
+
+    internal static void Clear()
+    {
+        lock (Links)
+        {
+            lifetime.Cancel();
+            lifetime.Dispose();
+            lifetime = new();
+            Links.Clear();
+        }
+    }
+
+    internal static async Task Preload(string id, int quality, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(450, token);
+            await ResolveAsync(id, quality, token, true);
+        }
+        catch (OperationCanceledException) { }
+        catch { /* A later click retries failed warmups. */ }
+    }
+
+    internal static async Task<(int Code, Media? Source)> ResolveAsync(string id, int quality, CancellationToken token, bool preload = false)
     {
         if (!Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{11}\z")) return (25, null);
-        string filter = quality > 0 ? $"[height<={quality}]" : "";
+        token.ThrowIfCancellationRequested();
+        var key = (id, quality);
+        Pending pending;
+        lock (Links)
+        {
+            foreach (var (k, v) in Links.ToArray())
+                if (v.Task.IsCanceled || v.Task.IsFaulted || v.Task.IsCompletedSuccessfully &&
+                    (v.Task.Result.Code != 0 || DateTime.UtcNow - v.Started > TimeSpan.FromMinutes(5)))
+                    Links.Remove(k);
+            if (!Links.TryGetValue(key, out pending!))
+            {
+                if (preload && Links.Values.Any(v => !v.Task.IsCompleted)) return (20, null);
+                if (Links.Count >= 16) Links.Remove(Links.MinBy(x => x.Value.Started).Key);
+                var cancel = lifetime.Token;
+                pending = new Pending(Task.Run(() => Fetch(id, quality, preload, cancel), cancel), DateTime.UtcNow, preload);
+                Links.Add(key, pending);
+            }
+        }
+        var result = await pending.Task.WaitAsync(token);
+        if (result.Code == 22 && !preload)
+        {
+            lock (Links)
+                if (Links.GetValueOrDefault(key) == pending && pending.Anonymous) Links.Remove(key);
+            if (pending.Anonymous) return await ResolveAsync(id, quality, token);
+        }
+        return result;
+    }
+
+    private static async Task<(int Code, Media? Source)> Fetch(string id, int quality, bool preload, CancellationToken token)
+    {
+        int height = quality == 0 ? 1080 : quality;
+        string filter = $"[height<={height}][protocol=https]";
+        string allowed = height <= 1080 ? "avc1" : "vp9";
+        string selection = $"bv{filter}[vcodec^={allowed}]+ba[protocol=https]/bv{filter}[vcodec!^=av01]+ba[protocol=https]/b[height<={height}][vcodec!^=av01]";
         var result = await PlaybackProbe.ExtractAsync("https://www.youtube.com/watch?v=" + id,
-            ["--dump-json", "-f", $"bv{filter}+ba/b{filter}/worst"], token);
+            ["--dump-json", "-f", selection], token, preload ? [] : null);
         if (result.Code != 0) return (result.Code, null);
         using var json = JsonDocument.Parse(result.Url);
         var root = json.RootElement;

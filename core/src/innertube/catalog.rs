@@ -201,6 +201,20 @@ impl Listing {
     }
 }
 
+fn description(value: &Value) -> String {
+    let raw = text(value);
+    let mut lines = Vec::new();
+    let mut previous = "";
+    for line in raw.lines() {
+        let current = line.trim();
+        if current != previous {
+            lines.push(line);
+        }
+        previous = current;
+    }
+    lines.join("\n")
+}
+
 pub(super) fn parse(kind: &str, source: &Value) -> Result<Value, Failure> {
     if kind == "profile" {
         let avatar = image(first(source, &["accountPhoto"]));
@@ -241,7 +255,7 @@ pub(super) fn parse(kind: &str, source: &Value) -> Result<Value, Failure> {
             result["channelId"] = json!(browse(&owner["navigationEndpoint"]));
             result["subscribers"] = json!(text(&owner["subscriberCountText"]));
             result["avatar"] = json!(image(&owner["thumbnail"]));
-            result["description"] = json!(text(
+            result["description"] = json!(description(
                 secondary
                     .get("attributedDescription")
                     .unwrap_or(&secondary["description"])

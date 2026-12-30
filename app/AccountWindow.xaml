@@ -47,7 +47,7 @@
      </Grid>
      <Button Content="&#xE721;" Style="{StaticResource IconButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick"/>
      <Button Content="&#xE713;" Style="{StaticResource IconButton}" ToolTip="Настройки" Click="SettingsClick"/>
-     <Button x:Name="Profile" Style="{StaticResource IconButton}" ToolTip="Аккаунт" Click="SettingsClick">
+     <Button x:Name="Profile" Style="{StaticResource IconButton}" ToolTip="Аккаунт" Click="AccountClick">
       <Ellipse x:Name="Avatar" Width="{StaticResource AvatarSize}" Height="{StaticResource AvatarSize}" Fill="{DynamicResource TextMuted}"/>
      </Button>
     </StackPanel>

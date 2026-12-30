@@ -56,7 +56,7 @@ public partial class AccountWindow
         columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
         var main = new StackPanel();
         columns.Children.Add(main);
-        var channelId = data.ChannelId.Length > 0 ? data.ChannelId : item.ChannelId;
+        var channelId = data.ChannelId.StartsWith("UC", StringComparison.Ordinal) ? data.ChannelId : item.ChannelId;
         var avatar = Block("Surface", S(40), S(40), true);
         Pictures.Fill(avatar, data.Avatar == "" ? item.Avatar : data.Avatar, 80, token);
         var info = new StackPanel { Margin = Gap(12, 0, 12), VerticalAlignment = VerticalAlignment.Center, MaxWidth = D("CardWidth") };
@@ -66,7 +66,8 @@ public partial class AccountWindow
         if (channelId != "")
         {
             person.Cursor = Cursors.Hand;
-            person.MouseLeftButtonUp += (_, _) => Go(new("channel", channelId));
+            person.Background = Brushes.Transparent;
+            person.MouseLeftButtonUp += (_, args) => { args.Handled = true; Go(new("channel", channelId)); };
         }
         var channel = Line(person);
         ChannelAction(channel, channelId, data);
@@ -157,9 +158,12 @@ public partial class AccountWindow
         playing = item;
         player = view;
         host.Children.Add(view);
-        bool reported = false;
+        bool reported = false, sending = false;
+        int attempts = 0;
+        DateTime retryAfter = default;
         double elapsed = 0;
         double? lastPosition = null;
+        view.PlaybackInterrupted += () => { lastPosition = null; elapsed = 0; };
         view.ToggleFullScreen += FullScreen;
         view.ToggleMini += ToggleMini;
         view.CloseMini += StopPlayer;
@@ -171,17 +175,12 @@ public partial class AccountWindow
             prefs.Save();
             if (prefs.AutoPlay && following != null) Open(following);
         };
-        view.PositionChanged += (pos, duration) =>
+        view.PositionChanged += async (pos, duration) =>
         {
             if (player != view || !double.IsFinite(pos) || !double.IsFinite(duration) || duration <= 0) return;
             if (lastPosition is double previous && pos - previous is > 0 and < 1) elapsed += pos - previous;
             else if (lastPosition != pos) elapsed = 0;
             lastPosition = pos;
-            if (!reported && elapsed >= Math.Min(3, duration / 2))
-            {
-                reported = true;
-                _ = MarkWatched(item.Id, view, Math.Max(0, pos - elapsed), pos);
-            }
             if (pos < 2) return;
             prefs.Resume[item.Id] = new(pos, duration);
             if ((DateTime.UtcNow - lastSave).TotalSeconds > 10)
@@ -189,18 +188,36 @@ public partial class AccountWindow
                 lastSave = DateTime.UtcNow;
                 prefs.Save();
             }
+            if (!reported && !sending && attempts < 2 && DateTime.UtcNow >= retryAfter &&
+                elapsed >= Math.Min(3, duration / 2))
+            {
+                sending = true;
+                attempts++;
+                try { await MarkWatched(item.Id, Math.Max(0, pos - elapsed), pos); reported = true; }
+                catch (CatalogException ex) when (ex.Code == -2 && attempts == 1)
+                {
+                    retryAfter = DateTime.UtcNow.AddSeconds(8);
+                    lastPosition = null;
+                    elapsed = 0;
+                }
+                catch
+                {
+                    attempts = 2;
+                    if (view == player) Notify("Не удалось передать просмотр в историю YouTube.");
+                }
+                finally { sending = false; }
+            }
         };
         double start = prefs.Resume.TryGetValue(item.Id, out var saved) && saved.Seconds < saved.Duration - 5
             ? saved.Seconds : 0;
         _ = Play(view, item.Id, start);
     }
 
-    private async Task MarkWatched(string id, PlayerView view, double start, double end)
+    private static async Task MarkWatched(string id, double start, double end)
     {
         var nonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))
             .Replace('+', '-').Replace('/', '_');
-        try { await Catalog.Request(new { kind = "watched", id, nonce, start, end }, domainOnly: true); }
-        catch { if (view == player) Notify("Не удалось передать просмотр в историю YouTube."); }
+        await Catalog.Request(new { kind = "watched", id, nonce, start, end }, domainOnly: true);
     }
 
     private async Task Play(PlayerView view, string id, double start)
@@ -234,34 +251,84 @@ public partial class AccountWindow
         viewport = null;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScreenRect
+    {
+        internal int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        internal int Size;
+        internal ScreenRect Bounds, Work;
+        internal uint Flags;
+    }
+
+    [DllImport("user32")] private static extern nint MonitorFromWindow(nint window, uint flags);
+    [DllImport("user32")] private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
+    [DllImport("user32")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32")] private static extern bool GetWindowRect(nint window, out ScreenRect rect);
+
+    private ScreenRect previousBounds;
+    private bool previousTopmost;
+
+    // WM_GETMINMAXINFO uses offsets from the selected monitor, in physical pixels.
+    private nint MaximizeBounds(nint hwnd, int message, nint wParam, nint data, ref bool handled)
+    {
+        if (message != 0x24 || fullScreen || data == 0) return 0;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfoW(MonitorFromWindow(hwnd, 2), ref info)) return 0;
+        Marshal.WriteInt32(data, 8, info.Work.Right - info.Work.Left);
+        Marshal.WriteInt32(data, 12, info.Work.Bottom - info.Work.Top);
+        Marshal.WriteInt32(data, 16, info.Work.Left - info.Bounds.Left);
+        Marshal.WriteInt32(data, 20, info.Work.Top - info.Bounds.Top);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        Marshal.WriteInt32(data, 24, (int)Math.Ceiling(MinWidth * dpi.DpiScaleX));
+        Marshal.WriteInt32(data, 28, (int)Math.Ceiling(MinHeight * dpi.DpiScaleY));
+        handled = true;
+        return 0;
+    }
+
     private void FullScreen()
     {
         if (player == null) return;
         if (mini != null) { ToggleMini(); if (player == null) return; }
+        nint hwnd = new WindowInteropHelper(this).Handle;
         if (fullScreen)
         {
+            fullScreen = false;
             Root.Children.Remove(player);
             viewport?.Children.Add(player);
             ResizeMode = previousResize;
+            Topmost = previousTopmost;
+            var r = previousBounds;
+            SetWindowPos(hwnd, 0, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, 0x24);
             WindowState = previousState;
             Header.Visibility = Visibility.Visible;
-            Root.Margin = WindowState == WindowState.Maximized ? R<Thickness>("Inset8") : default;
             Scroller.Visibility = Visibility.Visible;
         }
         else
         {
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (!GetMonitorInfoW(MonitorFromWindow(hwnd, 2), ref info)) return;
+            var r = info.Bounds;
             previousState = WindowState;
             previousResize = ResizeMode;
+            previousTopmost = Topmost;
             viewport?.Children.Remove(player);
             Header.Visibility = Scroller.Visibility = Visibility.Collapsed;
             WindowState = WindowState.Normal;
+            fullScreen = true;
+            GetWindowRect(hwnd, out previousBounds);
             ResizeMode = ResizeMode.NoResize;
-            WindowState = WindowState.Maximized;
+            Topmost = true;
+            SetWindowPos(hwnd, -1, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, 0x20);
             Root.Margin = default;
             Root.Children.Add(player);
             Panel.SetZIndex(Notice, 1);
         }
-        player.IsFullScreen = fullScreen = !fullScreen;
+        player.IsFullScreen = fullScreen;
     }
 
     private void StartMini(Video item)

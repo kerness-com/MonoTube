@@ -210,8 +210,23 @@ public partial class AccountWindow
             transform.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
             transform.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
         }
-        card.MouseEnter += (_, _) => Zoom(true);
-        card.MouseLeave += (_, _) => Zoom(false);
+        CancellationTokenSource? hover = null;
+        void StopHover()
+        {
+            hover?.Cancel();
+            hover?.Dispose();
+            hover = null;
+        }
+        card.MouseEnter += (_, _) =>
+        {
+            Zoom(true);
+            if (item.Id == "" || token.IsCancellationRequested) return;
+            StopHover();
+            hover = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _ = PlayerResolver.Preload(item.Id, prefs.Quality, hover.Token);
+        };
+        card.MouseLeave += (_, _) => { Zoom(false); StopHover(); };
+        card.Unloaded += (_, _) => StopHover();
         card.MouseLeftButtonUp += (_, e) => { if (!e.Handled && !tools.IsMouseOver) { e.Handled = true; Open(item); } };
         card.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.OriginalSource == card) Open(item); };
         var menu = new ContextMenu { Padding = Gap(8, 8, 8, 8) };
