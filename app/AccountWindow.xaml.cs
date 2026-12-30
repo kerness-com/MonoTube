@@ -79,7 +79,7 @@ public partial class AccountWindow : Window
     private readonly HashSet<string> displayed = [];
     private readonly List<Action> resize = [];
     private double Edge => ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
-    private double CardWidth => D(compact ? "CompactWidth" : "CardWidth");
+    private double CardWidth => Math.Clamp((ActualWidth - 2 * Edge + 16) / Math.Max(1, Math.Floor((ActualWidth - 2 * Edge + 16) / 296)) - 16, 280, 320);
 
     public AccountWindow()
     {
@@ -318,10 +318,10 @@ public partial class AccountWindow : Window
         Page.Children.Clear();
         Scroller.ScrollToTop();
         bool home = next.Kind == "home";
-        Scrim.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
+        Scrim.Visibility = Visibility.Collapsed;
         Solid.BeginAnimation(OpacityProperty, null);
-        Solid.Opacity = home ? 0 : 1;
-        Page.Margin = home ? default : R<Thickness>("HeaderInset");
+        Solid.Opacity = 1;
+        Page.Margin = R<Thickness>("HeaderInset");
         UpdateNav();
         UpdateNetwork();
         Fade(Page, 0, 1);
@@ -369,7 +369,6 @@ public partial class AccountWindow : Window
 
     private void Skeleton(bool front)
     {
-        if (front) Page.Children.Add(Block("Surface", height: HeroHeight));
         var wrap = new WrapPanel { Margin = new Thickness(Edge, S(32), 0, 0) };
         for (int i = 0; i < (front ? 5 : 12); ++i)
         {
@@ -444,8 +443,6 @@ public partial class AccountWindow : Window
     private async void Scrolled(object sender, ScrollChangedEventArgs e)
     {
         if (e.OriginalSource != Scroller) return;
-        double opacity = route.Kind == "home" && Scroller.VerticalOffset < 1 ? 0 : 1;
-        if (Solid.Opacity != opacity && e.VerticalChange != 0) Fade(Solid, Solid.Opacity, opacity);
         if (more == "" || fetching || results == null || Scroller.ScrollableHeight - Scroller.VerticalOffset > CardWidth) return;
         fetching = true;
         var token = scope.Token;

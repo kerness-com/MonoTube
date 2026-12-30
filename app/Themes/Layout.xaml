@@ -30,7 +30,7 @@
  <s:Double x:Key="MiniWidth">400</s:Double>
  <s:Double x:Key="MiniHeight">225</s:Double>
  <s:Double x:Key="PlayerRatio">0.72</s:Double>
- <s:Double x:Key="CardMetaHeight">88</s:Double>
+ <s:Double x:Key="CardMetaHeight">96</s:Double>
  <s:Double x:Key="RegularHeight">40</s:Double>
  <s:Double x:Key="TextHeight">20</s:Double>
  <s:Double x:Key="DescriptionHeight">60</s:Double>

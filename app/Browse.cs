@@ -9,51 +9,26 @@ namespace MonoTube;
 
 public partial class AccountWindow
 {
-    private double HeroHeight => Math.Clamp(ActualHeight * D("HeroRatio"), D("HeroMinHeight"), D("HeroMaxHeight"));
-
     private async Task Front(Feed data, CancellationToken token)
     {
         if (data.Items.Length == 0)
         {
             var empty = Body();
-            empty.Margin = new Thickness(Edge, S(64) + S(24), Edge, 0);
+            empty.Margin = new Thickness(Edge, S(24), Edge, 0);
             empty.Children.Add(Label("Рекомендаций пока нет"));
             return;
         }
-        var first = data.Items[0];
-        var hero = new Grid { ClipToBounds = true };
-        var photo = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Right };
-        hero.Children.Add(photo);
-        hero.Children.Add(new Border { Background = R<Brush>("HeroShade") });
-        hero.Children.Add(new Border { Background = R<Brush>("HeroBottom") });
-        var panel = new StackPanel { Width = D("HeroWidth"), HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Bottom };
-        Responsive(() =>
-        {
-            hero.Height = HeroHeight;
-            panel.Margin = new Thickness(Edge, 0, 0, S(32));
-        });
-        var title = Label(first.Title, "Hero", "White");
-        title.TextWrapping = TextWrapping.Wrap;
-        title.MaxHeight = D("TitleHeight");
-        panel.Children.Add(title);
-        var subtitle = Label(first.Byline, "Body", "White");
-        subtitle.Margin = Gap(top: 12, bottom: 24);
-        panel.Children.Add(subtitle);
-        var buttons = Line(ButtonFor("Смотреть", () => Open(first), "PrimaryButton", "\uE768"));
-        HeroActions(buttons, first);
-        panel.Children.Add(buttons);
-        hero.Children.Add(panel);
-        Page.Children.Add(hero);
-        _ = HeroImage(photo, first, token);
         var body = Body();
         var resume = new StackPanel();
         body.Children.Add(resume);
-        Shelf(body, "Для вас", data.Items.Skip(1));
+        Shelf(body, "Для вас", data.Items.Take(8));
         var subs = new StackPanel();
         body.Children.Add(subs);
         var later = new StackPanel();
         body.Children.Add(later);
+        results = new WrapPanel { Margin = Gap(right: -16) };
+        body.Children.Add(results);
+        Append(data);
         async Task AddShelf(Panel host, string title, string kind)
         {
             try
@@ -66,23 +41,6 @@ public partial class AccountWindow
         }
         await Task.WhenAll(AddShelf(resume, "Продолжить просмотр", "history"),
             AddShelf(subs, "Новое из подписок", "subscriptions"), AddShelf(later, "Смотреть позже", "later"));
-    }
-
-    private async Task HeroImage(Image photo, Video item, CancellationToken token)
-    {
-        var source = await Pictures.Load($"https://i.ytimg.com/vi/{item.Id}/maxresdefault.jpg", 1920, token);
-        if (source == null || source.PixelWidth < 640)
-            source = await Pictures.Load(item.Thumbnail, 1920, token);
-        if (source == null || token.IsCancellationRequested) return;
-        photo.Source = source;
-        if (source.PixelWidth < 960)
-        {
-            photo.Stretch = Stretch.Uniform;
-            photo.MaxWidth = source.PixelWidth;
-            photo.MaxHeight = source.PixelHeight;
-        }
-        else photo.HorizontalAlignment = HorizontalAlignment.Stretch;
-        Fade(photo, 0, 1);
     }
 
     private void Shelf(Panel parent, string heading, IEnumerable<Video> items)
@@ -100,7 +58,7 @@ public partial class AccountWindow
         foreach (var video in entries)
         {
             var card = Card(video);
-            card.Margin = Gap(8, 8, 4, 8);
+            card.Margin = Gap(8, 8, 8, 8);
             row.Children.Add(card);
         }
         scroll.PreviewMouseWheel += (_, e) =>
@@ -175,7 +133,8 @@ public partial class AccountWindow
         var lines = new StackPanel();
         var title = Label(item.Title);
         title.TextWrapping = TextWrapping.Wrap;
-        title.MaxHeight = D("RegularHeight");
+        title.Height = 48;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.Margin = Gap(bottom: 4);
         lines.Children.Add(title);
         var channel = Label(item.Channel, "Caption", "TextSecondary");
@@ -227,7 +186,7 @@ public partial class AccountWindow
         };
         card.MouseLeave += (_, _) => { Zoom(false); StopHover(); };
         card.Unloaded += (_, _) => StopHover();
-        card.MouseLeftButtonUp += (_, e) => { if (!e.Handled && !tools.IsMouseOver) { e.Handled = true; Open(item); } };
+        card.MouseLeftButtonUp += (_, e) => { if (!e.Handled && !tools.IsMouseOver && e.OriginalSource is not Button) { e.Handled = true; Open(item); } };
         card.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.OriginalSource == card) Open(item); };
         var menu = new ContextMenu { Padding = Gap(8, 8, 8, 8) };
         menu.SetResourceReference(BackgroundProperty, "Surface");
@@ -257,6 +216,11 @@ public partial class AccountWindow
             catch { Notify("Не удалось скопировать ссылку."); }
         });
         card.ContextMenu = menu;
+        var options = ButtonFor("\uE712", () => { menu.PlacementTarget = card; menu.IsOpen = true; }, "IconButton");
+        options.ToolTip = "Меню";
+        options.VerticalAlignment = VerticalAlignment.Top;
+        DockPanel.SetDock(options, Dock.Right);
+        details.Children.Insert(0, options);
         return card;
     }
 }
