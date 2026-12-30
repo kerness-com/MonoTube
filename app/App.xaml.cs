@@ -18,9 +18,7 @@ public partial class App : Application
             if (e.Args.Contains("--self-test"))
             {
                 SessionStore.Test();
-                if (LoginWindow.ApprovedHost(new Uri("https://youtube.com.example.org")) ||
-                    !LoginWindow.ApprovedHost(new Uri("https://accounts.google.com")))
-                    throw new InvalidOperationException();
+                LoginTests.Run();
                 Shutdown(0);
                 return;
             }

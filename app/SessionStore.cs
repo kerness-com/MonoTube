@@ -20,6 +20,7 @@ internal sealed class SessionStore(string root)
     internal static SessionStore Current { get; } = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonoTube-v2"));
     internal string Profile => Path.Combine(root, "WebView2");
+    internal string NavigationDirectory => Path.Combine(root, "Navigation");
     private string FilePath => Path.Combine(root, "session.dpapi");
 
     internal static bool SignedIn(SessionCookie[] items) =>
@@ -62,6 +63,7 @@ internal sealed class SessionStore(string root)
         if (!Directory.Exists(root)) return;
         File.Delete(FilePath);
         File.Delete(FilePath + ".new");
+        if (Directory.Exists(NavigationDirectory)) Directory.Delete(NavigationDirectory, true);
         for (int i = 0; Directory.Exists(Profile); i++)
         {
             try { Directory.Delete(Profile, true); }
