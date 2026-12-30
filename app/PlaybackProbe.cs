@@ -12,8 +12,17 @@ internal static class PlaybackProbe
     // Codes describe stages only. Direct media URLs, tool output and cookies are private.
     internal static async Task<int> RunAsync(SessionCookie[] cookies)
     {
-        var result = await ResolveAsync(null);
-        if (result.Code == 22 && cookies.Length > 0)
+        var result = await ExtractAsync(Sample, ["--get-url", "-f", "best[ext=mp4]/best"], CancellationToken.None, cookies);
+        if (result.Code != 0) return result.Code;
+        if (!PlayerResolver.Trusted(result.Url, ".googlevideo.com")) return 25;
+        return await Task.Run(() => Play(result.Url));
+    }
+
+    internal static async Task<(int Code, string Url)> ExtractAsync(string input, string[] args, CancellationToken token,
+        SessionCookie[]? cookies = null)
+    {
+        var result = await ResolveAsync(input, args, token, null);
+        if (result.Code == 22 && (cookies ??= SessionStore.Current.Load()).Length > 0)
         {
             string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "MonoTube-v2", Path.GetRandomFileName());
@@ -27,16 +36,16 @@ internal static class PlaybackProbe
                         writer.WriteLine(string.Join("\t", c.Domain, c.Domain.StartsWith('.') ? "TRUE" : "FALSE",
                             c.Path, c.Secure ? "TRUE" : "FALSE", c.Expires, c.Name, c.Value));
                 }
-                result = await ResolveAsync(path);
+                result = await ResolveAsync(input, args, token, path);
             }
             finally { File.Delete(path); }
         }
-        if (result.Code != 0) return result.Code;
-        return await Task.Run(() => Play(result.Url));
+        return result;
     }
 
-    private static async Task<(int Code, string Url)> ResolveAsync(string? cookiePath)
+    private static async Task<(int Code, string Url)> ResolveAsync(string input, string[] args, CancellationToken token, string? cookiePath)
     {
+        token.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "yt-dlp.exe"))
         {
             CreateNoWindow = true,
@@ -48,23 +57,25 @@ internal static class PlaybackProbe
         foreach (var arg in new[] { "--ignore-config", "--no-plugin-dirs", "--no-cookies-from-browser",
             "--no-playlist", "--no-cache-dir", "--no-progress", "--no-warnings", "--socket-timeout", "15",
             "--retries", "0", "--js-runtimes", "deno:" + Path.Combine(AppContext.BaseDirectory, "deno.exe"),
-            "--get-url", "-f", "best[ext=mp4]/best" })
+            "--encoding", "utf-8" }.Concat(args))
             start.ArgumentList.Add(arg);
         if (cookiePath != null)
         {
             start.ArgumentList.Add("--cookies");
             start.ArgumentList.Add(cookiePath);
         }
-        start.ArgumentList.Add(Sample);
+        start.ArgumentList.Add(input);
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var errors = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
         try { await process.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException)
         {
             if (!process.HasExited) process.Kill(true);
             await process.WaitForExitAsync();
+            token.ThrowIfCancellationRequested();
             return (20, "");
         }
         string error = (await errors).ToLowerInvariant();
@@ -77,9 +88,6 @@ internal static class PlaybackProbe
             if (error.Contains("requested format")) return (23, "");
             return (24, "");
         }
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https"
-            || !uri.IdnHost.EndsWith(".googlevideo.com", StringComparison.OrdinalIgnoreCase)
-            || url.Any(char.IsControl)) return (25, "");
         return (0, url);
     }
 

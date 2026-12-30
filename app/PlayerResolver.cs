@@ -1,0 +1,73 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace MonoTube;
+
+internal static class PlayerResolver
+{
+    internal sealed record Storyboard(int Rows, int Columns, (string Url, double Duration)[] Sheets);
+    internal sealed class Media(string video, string? audio, string? subtitle, Storyboard? preview)
+    {
+        internal string Video => video;
+        internal string? Audio => audio;
+        internal string? Subtitle => subtitle;
+        internal Storyboard? Preview => preview;
+    }
+
+    internal static async Task<(int Code, Media? Source)> ResolveAsync(string id, int quality, CancellationToken token)
+    {
+        if (!Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{11}\z")) return (25, null);
+        string filter = quality > 0 ? $"[height<={quality}]" : "";
+        var result = await PlaybackProbe.ExtractAsync("https://www.youtube.com/watch?v=" + id,
+            ["--dump-json", "-f", $"bv{filter}+ba/b{filter}/worst"], token);
+        if (result.Code != 0) return (result.Code, null);
+        using var json = JsonDocument.Parse(result.Url);
+        var root = json.RootElement;
+        var urls = root.TryGetProperty("requested_formats", out var formats)
+            ? formats.EnumerateArray().Select(Url).ToArray() : [Url(root)];
+        if (urls.Length is < 1 or > 2 || urls.Any(url => !Trusted(url, ".googlevideo.com"))) return (25, null);
+        return (0, new Media(urls[0], urls.ElementAtOrDefault(1), Subtitle(root), Preview(root)));
+    }
+
+    internal static bool Trusted(string url, string suffix) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https"
+        && uri.IdnHost.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && uri.UserInfo == ""
+        && uri.IsDefaultPort && !url.Any(char.IsControl);
+
+    private static string Url(JsonElement entry) =>
+        entry.TryGetProperty("url", out var url) ? url.GetString() ?? "" : "";
+
+    private static string? Subtitle(JsonElement root)
+    {
+        foreach (var key in new[] { "subtitles", "automatic_captions" })
+        {
+            if (!root.TryGetProperty(key, out var tracks) || tracks.ValueKind != JsonValueKind.Object) continue;
+            foreach (var track in tracks.EnumerateObject().OrderBy(t =>
+                t.Name is "ru" or "ru-orig" ? 0 : t.Name.EndsWith("-orig") ? 1 : t.Name == "en" ? 2 : 3))
+            {
+                foreach (var format in track.Value.EnumerateArray())
+                    if (format.TryGetProperty("ext", out var ext) && ext.GetString() == "vtt"
+                        && Trusted(Url(format), ".youtube.com")) return Url(format);
+            }
+        }
+        return null;
+    }
+
+    private static Storyboard? Preview(JsonElement root)
+    {
+        if (!root.TryGetProperty("formats", out var formats)) return null;
+        foreach (var f in formats.EnumerateArray().Reverse())
+        {
+            if (!f.TryGetProperty("protocol", out var protocol) || protocol.GetString() != "mhtml"
+                || !f.TryGetProperty("rows", out var rows) || !rows.TryGetInt32(out int r) || r is < 1 or > 20
+                || !f.TryGetProperty("columns", out var columns) || !columns.TryGetInt32(out int c) || c is < 1 or > 20
+                || !f.TryGetProperty("fragments", out var fragments)) continue;
+            var sheets = fragments.EnumerateArray().Select(item => (Url: Url(item),
+                Duration: item.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number
+                    ? d.GetDouble() : 0)).ToArray();
+            if (sheets.Length > 0 && sheets.All(s => s.Duration > 0 && Trusted(s.Url, ".ytimg.com")))
+                return new Storyboard(r, c, sheets);
+        }
+        return null;
+    }
+}

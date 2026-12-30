@@ -1,0 +1,130 @@
+<UserControl x:Class="MonoTube.PlayerView" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+    FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}" ClipToBounds="True">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Dark.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <SolidColorBrush x:Key="Black" Color="Black"/>
+            <SolidColorBrush x:Key="LoadedTrack" Color="#4DFFFFFF"/>
+            <SolidColorBrush x:Key="Scrim" Color="#CC000000"/>
+            <LinearGradientBrush x:Key="Fade" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Offset="0" Color="#00000000"/>
+                <GradientStop Offset="1" Color="#D9000000"/>
+            </LinearGradientBrush>
+            <sys:Double x:Key="FadeHeight">140</sys:Double>
+            <sys:Double x:Key="BarHeight">48</sys:Double>
+            <sys:Double x:Key="TrackSize">4</sys:Double>
+            <sys:Double x:Key="TrackHover">6</sys:Double>
+            <sys:Double x:Key="KnobSize">14</sys:Double>
+            <sys:Double x:Key="VolumeWidth">96</sys:Double>
+            <sys:Double x:Key="PreviewWidth">160</sys:Double>
+            <Thickness x:Key="BarPadding">16,0,16,8</Thickness>
+            <Thickness x:Key="MiniPadding">4</Thickness>
+            <Thickness x:Key="TrackPadding">8,0</Thickness>
+            <Thickness x:Key="HoverPadding">8,4</Thickness>
+            <Thickness x:Key="UndoMargin">0,0,24,96</Thickness>
+            <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource PlayerIconButton}">
+                <Setter Property="Width" Value="{StaticResource BarHeight}"/>
+                <Setter Property="Height" Value="{StaticResource BarHeight}"/>
+                <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip,RelativeSource={RelativeSource Self}}"/>
+            </Style>
+            <Style x:Key="LabelTool" TargetType="Button" BasedOn="{StaticResource Tool}">
+                <Setter Property="Width" Value="Auto"/>
+                <Setter Property="Padding" Value="{StaticResource TrackPadding}"/>
+                <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+                <Setter Property="FontSize" Value="{StaticResource BodySize}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+            <Style x:Key="ProgressLine" TargetType="Border">
+                <Setter Property="Height" Value="{StaticResource TrackSize}"/>
+                <Setter Property="CornerRadius" Value="{StaticResource ButtonRadius}"/>
+                <Setter Property="HorizontalAlignment" Value="Left"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsMouseOver,ElementName=Track}" Value="True">
+                        <Setter Property="Height" Value="{StaticResource TrackHover}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="Knob" TargetType="Ellipse">
+                <Setter Property="HorizontalAlignment" Value="Left"/>
+                <Setter Property="Width" Value="{StaticResource KnobSize}"/>
+                <Setter Property="Height" Value="{StaticResource KnobSize}"/>
+                <Setter Property="Fill" Value="{StaticResource Primary}"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="{StaticResource Black}">
+        <Image x:Name="Video" Stretch="Uniform" IsHitTestVisible="False"/>
+        <Border x:Name="Surface" Background="{StaticResource TransparentBrush}"/>
+        <Border x:Name="Shade" Height="{StaticResource FadeHeight}" VerticalAlignment="Bottom"
+                Background="{StaticResource Fade}" IsHitTestVisible="False"/>
+        <Grid x:Name="Bar" Margin="{StaticResource BarPadding}" VerticalAlignment="Bottom">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid x:Name="Track" Height="{StaticResource PlayerIconSize}" Margin="{StaticResource TrackPadding}"
+                  Background="{StaticResource TransparentBrush}" Cursor="Hand">
+                <Border Style="{StaticResource ProgressLine}" HorizontalAlignment="Stretch" Background="{StaticResource Secondary}"/>
+                <Border x:Name="Buffered" Style="{StaticResource ProgressLine}" Background="{StaticResource LoadedTrack}"/>
+                <Border x:Name="Played" Style="{StaticResource ProgressLine}" Background="{StaticResource Primary}"/>
+                <Grid x:Name="Marks" IsHitTestVisible="False"/>
+                <Ellipse x:Name="Thumb" Style="{StaticResource Knob}"/>
+            </Grid>
+            <DockPanel Grid.Row="1" LastChildFill="False">
+                <Button x:Name="Play" Style="{StaticResource Tool}" Content="&#xE768;" ToolTip="Воспроизвести (K)"/>
+                <Button x:Name="Back" Style="{StaticResource Tool}" Content="&#xED3C;" ToolTip="Назад на 10 с (J)"/>
+                <Button x:Name="Forward" Style="{StaticResource Tool}" Content="&#xED3D;" ToolTip="Вперёд на 10 с (L)"/>
+                <StackPanel x:Name="Sound" Orientation="Horizontal" Background="{StaticResource TransparentBrush}">
+                    <Button x:Name="Mute" Style="{StaticResource Tool}" Content="&#xE767;" ToolTip="Звук (M)"/>
+                    <Grid x:Name="SliderHost" Width="0" ClipToBounds="True">
+                        <Grid x:Name="Volume" Width="{StaticResource VolumeWidth}" HorizontalAlignment="Left"
+                              Background="{StaticResource TransparentBrush}" Margin="{StaticResource TrackPadding}" Cursor="Hand">
+                            <Border Height="{StaticResource TrackSize}" Background="{StaticResource LoadedTrack}"/>
+                            <Border x:Name="Level" HorizontalAlignment="Left" Height="{StaticResource TrackSize}"
+                                    Background="{StaticResource Primary}"/>
+                            <Ellipse x:Name="VolumeThumb" Style="{StaticResource Knob}"/>
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+                <TextBlock x:Name="Clock" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="{StaticResource TrackPadding}"/>
+                <Button x:Name="Fullscreen" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="&#xE740;" ToolTip="Во весь экран (F)"/>
+                <Button x:Name="Mini" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="&#xEE49;" ToolTip="Мини-плеер (I)"/>
+                <Button x:Name="Quality" DockPanel.Dock="Right" Style="{StaticResource LabelTool}" ToolTip="Качество"/>
+                <Button x:Name="Rate" DockPanel.Dock="Right" Style="{StaticResource LabelTool}" ToolTip="Скорость (&lt; &gt;)"/>
+                <Button x:Name="Captions" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="&#xE7F0;" ToolTip="Субтитры (C)"/>
+            </DockPanel>
+        </Grid>
+        <Grid x:Name="Compact" Visibility="Collapsed" Margin="{StaticResource MiniPadding}">
+            <Button x:Name="MiniPlay" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="{StaticResource Scrim}" Style="{StaticResource Tool}" ToolTip="Пауза (K)"/>
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                <Button x:Name="Restore" Style="{StaticResource Tool}" Background="{StaticResource Scrim}"
+                        Content="&#xEE48;" ToolTip="Вернуться (I)"/>
+                <Button x:Name="Dismiss" Style="{StaticResource Tool}" Background="{StaticResource Scrim}"
+                        Content="&#xE711;" ToolTip="Закрыть"/>
+            </StackPanel>
+        </Grid>
+        <Border x:Name="Preview" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False"
+                Background="{StaticResource Scrim}" CornerRadius="{StaticResource CardRadius}" Visibility="Collapsed">
+            <StackPanel>
+                <Image x:Name="Still" Width="{StaticResource PreviewWidth}"/>
+                <TextBlock x:Name="PreviewTime" TextAlignment="Center" Style="{StaticResource Caption}" Margin="{StaticResource HoverPadding}"/>
+            </StackPanel>
+        </Border>
+        <Button x:Name="Undo" Content="Пропущена реклама · Вернуть" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Style="{StaticResource GhostButton}" Background="{StaticResource Scrim}" Margin="{StaticResource UndoMargin}" Visibility="Collapsed"/>
+        <Path x:Name="Spinner" Data="M 20 2 A 18 18 0 1 1 2 20" Width="{StaticResource ButtonHeight}" Height="{StaticResource ButtonHeight}"
+              Stroke="{StaticResource Primary}" StrokeThickness="{StaticResource TrackSize}" Visibility="Collapsed"
+              RenderTransformOrigin=".5,.5" IsHitTestVisible="False">
+            <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
+        </Path>
+        <StackPanel x:Name="Failure" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="Message" Style="{StaticResource Body}" TextAlignment="Center" Margin="{StaticResource HoverPadding}"/>
+            <Button x:Name="Retry" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Content="Повторить"/>
+        </StackPanel>
+    </Grid>
+</UserControl>
