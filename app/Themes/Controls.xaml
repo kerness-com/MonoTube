@@ -122,7 +122,6 @@
                             <Setter TargetName="Face" Property="RenderTransform" Value="{StaticResource PressedScale}"/>
                         </Trigger>
                         <Trigger Property="Content" Value="{x:Null}"><Setter TargetName="Glyph" Property="Margin" Value="0"/></Trigger>
-                        <Trigger Property="Tag" Value="brand"><Setter TargetName="Glyph" Property="Fill" Value="{DynamicResource Primary}"/><Setter TargetName="Glyph" Property="Width" Value="28"/><Setter TargetName="Glyph" Property="Height" Value="28"/></Trigger>
                         <Trigger Property="FontSize" Value="24"><Setter TargetName="Glyph" Property="Width" Value="24"/><Setter TargetName="Glyph" Property="Height" Value="24"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Face" Property="Opacity" Value="{StaticResource DisabledOpacity}"/>
@@ -187,14 +186,6 @@
                         </Trigger>
                         <Trigger Property="Content" Value="{x:Null}"><Setter TargetName="Symbol" Property="Margin" Value="0"/></Trigger>
                         <Trigger Property="local:Theme.Icon" Value="{x:Null}"><Setter TargetName="Symbol" Property="Visibility" Value="Collapsed"/></Trigger>
-                        <Trigger Property="Tag" Value="brand">
-                            <Setter TargetName="Symbol" Property="Width" Value="28"/>
-                            <Setter TargetName="Symbol" Property="Height" Value="28"/>
-                            <Setter TargetName="Symbol" Property="Margin" Value="0,0,10,0"/>
-                            <Setter TargetName="Outline" Property="StrokeThickness" Value="2.6"/>
-                            <Setter TargetName="Outline" Property="Stroke" Value="{DynamicResource Primary}"/>
-                            <Setter TargetName="Hover" Property="Visibility" Value="Collapsed"/>
-                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -220,7 +211,7 @@
     </Style>
     <Style x:Key="ActiveChip" TargetType="Button" BasedOn="{StaticResource HomeChip}">
         <Setter Property="Background" Value="{DynamicResource Primary}"/>
-        <Setter Property="Foreground" Value="#06121F"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 </ResourceDictionary>

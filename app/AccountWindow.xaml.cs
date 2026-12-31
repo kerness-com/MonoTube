@@ -181,15 +181,17 @@ public partial class AccountWindow : Window
     private void UpdateSize()
     {
         compact = ActualWidth < D("CompactAt");
-        bool labels = ActualWidth >= 1200;
-        foreach (var (button, name, width) in new[] { (Home, "Главная", 113), (Subscriptions, "Подписки", 124), (ProfileTab, "Профиль", 117) })
+        bool labels = ActualWidth >= 1216;
+        NavigationColumn.MinWidth = labels ? 477 : 250;
+        SearchColumn.Width = new GridLength(Math.Clamp(ActualWidth - 96 - NavigationColumn.MinWidth - 228, 0, 608));
+        foreach (var (button, name) in new[] { (Home, "Главная"), (Subscriptions, "Подписки"), (LibraryTab, "Библиотека") })
         {
-            button.Width = labels ? width : 44;
+            button.Width = labels ? double.NaN : 44;
             button.Padding = labels ? new Thickness(14, 0, 14, 0) : default;
             button.Content = labels ? name : null;
             button.ToolTip = labels ? null : name;
         }
-        ProfileTab.Margin = default;
+        LibraryTab.Margin = default;
         UpdateNav();
         foreach (var callback in resize.ToArray()) callback();
     }
@@ -198,14 +200,14 @@ public partial class AccountWindow : Window
     private void UpdateNav()
     {
         Nav.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
-        var active = route.Kind == "profile" ? ProfileTab : route.Kind == "home" ? Home : route.Kind == "subscriptions" ? Subscriptions : null;
+        var active = route.Library ? LibraryTab : route.Kind == "home" ? Home : route.Kind == "subscriptions" ? Subscriptions : null;
         foreach (Button b in Nav.Children)
         {
             b.SetResourceReference(BorderBrushProperty, b == active ? "TransparentBrush" : "Surface2");
             b.FontWeight = b == active ? FontWeights.SemiBold : FontWeights.Normal;
-            if (b == active) b.SetResourceReference(ForegroundProperty, "Primary");
+            if (b == active) b.SetResourceReference(ForegroundProperty, "OnPrimary");
             else b.ClearValue(ForegroundProperty);
-            b.SetResourceReference(BackgroundProperty, b == active ? "NavTint" : "TransparentBrush");
+            b.SetResourceReference(BackgroundProperty, b == active ? "Primary" : "TransparentBrush");
         }
     }
 
@@ -221,7 +223,6 @@ public partial class AccountWindow : Window
     private void Exit(object sender, RoutedEventArgs e) => Close();
     private void NavigateClick(object sender, RoutedEventArgs e) => Go(new(((Button)sender).Tag is "brand" ? "home" : (string)((Button)sender).Tag));
     private void SettingsClick(object sender, RoutedEventArgs e) => Go(new("settings"));
-    private void OpenLibrary(object sender, RoutedEventArgs e) => Go(new("history"));
     private void AccountClick(object sender, RoutedEventArgs e) => Go(new("profile"));
 
     private void Back()
