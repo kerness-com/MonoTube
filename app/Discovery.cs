@@ -14,7 +14,11 @@ public partial class AccountWindow
     private int filter;
 
     private static string ShortViews(string value) => Regex.Replace(value, @"\s*(просмотр\w*|views?)$", "", RegexOptions.IgnoreCase);
-    private static string ShortDate(string value) => Regex.Replace(value, @"\bчас\w*", "ч");
+    private static string ShortDate(string value) => Regex.Replace(value.Replace(" назад", ""), @"\b(минут\w*|час\w*|день|дня|дней|недел\w*|месяц\w*|год\w*|лет)\b",
+        match => match.Value[..2] switch
+        {
+            "ми" => "мин", "ча" => "ч", "дн" or "де" => "дн.", "не" => "нед.", "ме" => "мес.", _ => "г."
+        });
     private static double Number(string text) => double.TryParse(Regex.Match(text.Replace(" ", "").Replace("\u00a0",""), @"\d+([.,]\d+)?").Value.Replace(',', '.'),
         NumberStyles.Float, CultureInfo.InvariantCulture, out double n) ? n : 1;
     private static double Views(Video v) => Number(v.Views) * (v.Views.ToLowerInvariant() switch
@@ -40,17 +44,24 @@ public partial class AccountWindow
 
     private void Filters(Panel body)
     {
+        bool home = route.Kind == "home";
         var chips = new WrapPanel { Margin = Gap(bottom: 16) };
-        foreach (string name in new[] { "Все", "Недавно загруженные", "Сегодня", "За неделю", "Популярные", "Непросмотренные", "Короткие", "Длинные" })
+        string[] labels = ["Все", "Недавно загруженные", "Сегодня", "За неделю", "Популярные", "Непросмотренные", "Короткие", "Длинные"];
+        string StyleFor(int i) => home ? i == filter ? "ActiveChip" : "HomeChip" : i == filter ? "PrimaryButton" : "SecondaryButton";
+        // Preserve the reference widths across DirectWrite font versions.
+        int[] chipWidths = [54, 183, 85, 102, 0, 158, 93, 90];
+        foreach (var index in Enumerable.Range(0, labels.Length))
         {
-            int index = chips.Children.Count;
-            var chip = ButtonFor(name, () =>
+            if (home && index == 4) continue;
+            var chip = ButtonFor(labels[index], () =>
             {
                 filter = index;
-                foreach (Button b in chips.Children) b.Style = R<Style>(chips.Children.IndexOf(b) == filter ? "PrimaryButton" : "SecondaryButton");
+                foreach (Button button in chips.Children) button.Style = R<Style>(StyleFor((int)button.Tag));
                 ShowVideos();
-            }, index == filter ? "PrimaryButton" : "SecondaryButton");
-            chip.Padding = Gap(12,0,12);
+            }, StyleFor(index));
+            chip.Tag = index;
+            if (home) chip.Width = chipWidths[index];
+            else chip.Padding = Gap(12,0,12);
             chip.Height = 34;
             chip.FontSize = 14;
             chip.Margin = Gap(right: 8, bottom: 8);
@@ -64,18 +75,32 @@ public partial class AccountWindow
     {
         if (results == null) return;
         results.Children.Clear();
-        var source = loadedVideos.Where(v => !prefs.Hidden.Contains(v.Id) && !prefs.Hidden.Contains(ChannelKey(v)));
-        IEnumerable<Video> selected = filter switch
+        bool Allowed(Video v) => !prefs.Hidden.Contains(v.Id) && !prefs.Hidden.Contains(ChannelKey(v));
+        IEnumerable<Video> Selected(IEnumerable<Video> source) => filter switch
         {
             1 => source.OrderBy(Age), 2 => source.Where(v => Age(v) < 1),
             3 => source.Where(v => Age(v) <= 7), 4 => source.OrderByDescending(Views),
             5 => source.Where(v => Progress(v) == 0), 6 => source.Where(v => Seconds(v) is > 0 and < 240),
             7 => source.Where(v => Seconds(v) >= 1200), _ => source
         };
-        foreach (var video in selected)
+        var excluded = new HashSet<string>();
+        if (resumeGrid != null)
+        {
+            resumeGrid.Children.Clear();
+            int columns = HomeColumns;
+            foreach (var video in Selected(resumeItems.Where(Allowed)).Take(columns))
+            {
+                var card = Card(video);
+                card.Margin = Gap(right: 16, bottom: 32);
+                resumeGrid.Children.Add(card);
+                excluded.Add(video.Id);
+            }
+            ((StackPanel)resumeGrid.Parent).Visibility = excluded.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+        foreach (var video in Selected(loadedVideos.Where(v => Allowed(v) && !excluded.Contains(v.Id))))
         {
             var card = Card(video);
-            card.Margin = Gap(right: 16, bottom: 24);
+            card.Margin = Gap(right: 16, bottom: route.Kind == "home" ? 32 : 24);
             results.Children.Add(card);
         }
         if (results.Children.Count == 0 && loadedVideos.Count != 0)

@@ -14,6 +14,9 @@ public static class Theme
         if (!Accents.Contains(color)) color = Accents[0];
         var resources = Application.Current.Resources;
         resources["Primary"] = new System.Windows.Media.BrushConverter().ConvertFromString(color);
+        var tint = ((System.Windows.Media.SolidColorBrush)resources["Primary"]).Clone();
+        tint.Opacity = .16;
+        resources["NavTint"] = tint;
         resources["OnPrimary"] = System.Windows.Media.Brushes.Black;
     }
 

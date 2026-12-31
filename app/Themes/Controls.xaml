@@ -155,4 +155,72 @@
             <Border Background="{DynamicResource Surface2}" CornerRadius="6" Padding="10,6"><ContentPresenter/></Border>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="HeaderButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Width" Value="40"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Surface2}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Pill" CornerRadius="20" Background="{TemplateBinding Background}"/>
+                        <Border x:Name="Hover" CornerRadius="20" Background="{TemplateBinding BorderBrush}" Opacity="0"
+                                local:Theme.Hover="{TemplateBinding IsMouseOver}"/>
+                        <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Viewbox x:Name="Symbol" Width="20" Height="20" Margin="0,0,8,0">
+                                <Canvas Width="24" Height="24">
+                                    <Path x:Name="Outline" Data="{TemplateBinding local:Theme.Icon}" Stroke="{TemplateBinding Foreground}"
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Height" Value="30">
+                            <Setter TargetName="Pill" Property="CornerRadius" Value="8"/>
+                            <Setter TargetName="Hover" Property="CornerRadius" Value="8"/>
+                            <Setter TargetName="Symbol" Property="Width" Value="17"/>
+                            <Setter TargetName="Symbol" Property="Height" Value="17"/>
+                        </Trigger>
+                        <Trigger Property="Content" Value="{x:Null}"><Setter TargetName="Symbol" Property="Margin" Value="0"/></Trigger>
+                        <Trigger Property="local:Theme.Icon" Value="{x:Null}"><Setter TargetName="Symbol" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Tag" Value="brand">
+                            <Setter TargetName="Symbol" Property="Width" Value="28"/>
+                            <Setter TargetName="Symbol" Property="Height" Value="28"/>
+                            <Setter TargetName="Symbol" Property="Margin" Value="0,0,10,0"/>
+                            <Setter TargetName="Outline" Property="StrokeThickness" Value="2.6"/>
+                            <Setter TargetName="Outline" Property="Stroke" Value="{DynamicResource Primary}"/>
+                            <Setter TargetName="Hover" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="HeaderTab" TargetType="Button" BasedOn="{StaticResource HeaderButton}">
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="HomeQuick" TargetType="Button" BasedOn="{StaticResource HeaderButton}">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    </Style>
+    <Style x:Key="HomeChip" TargetType="Button" BasedOn="{StaticResource HeaderButton}">
+        <Setter Property="Width" Value="Auto"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Background" Value="{DynamicResource Surface2}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    </Style>
+    <Style x:Key="ActiveChip" TargetType="Button" BasedOn="{StaticResource HomeChip}">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="#06121F"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
 </ResourceDictionary>

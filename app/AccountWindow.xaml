@@ -22,37 +22,58 @@
   <Grid x:Name="Header" Height="{StaticResource HeaderHeight}" VerticalAlignment="Top" MouseLeftButtonDown="DragHeader" Background="Transparent">
    <Border x:Name="Scrim" Background="{StaticResource HeaderShade}"/>
    <Border x:Name="Solid" Background="{DynamicResource Bg}"/>
-   <DockPanel LastChildFill="False">
-    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-     <Button Style="{StaticResource ChromeButton}" local:Theme.Icon="{StaticResource Icon.subtract}" ToolTip="Свернуть" Click="Minimize"/>
-     <Button Style="{StaticResource ChromeButton}" x:Name="MaximizeButton" local:Theme.Icon="{StaticResource Icon.square}" ToolTip="Развернуть" Click="Maximize"/>
-     <Button Style="{StaticResource ChromeButton}" local:Theme.Icon="{StaticResource Icon.dismiss}" ToolTip="Закрыть" Click="Exit"/>
+   <Grid Margin="32,0,24,0">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Button x:Name="Brand" Width="136" Margin="0,0,28,0" Tag="brand" Click="NavigateClick"
+             Style="{StaticResource HeaderButton}" Padding="0" FontSize="19" FontWeight="Bold"
+             local:Theme.Icon="M4 19V5l8 9 8-9v14" Content="MonoTube"/>
+     <StackPanel x:Name="Nav" Orientation="Horizontal">
+      <Button x:Name="Home" Content="Главная" Tag="home" Click="NavigateClick" Style="{StaticResource HeaderTab}"
+              local:Theme.Icon="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>
+      <Button x:Name="Subscriptions" Content="Подписки" Tag="subscriptions" Click="NavigateClick" Style="{StaticResource HeaderTab}"
+              local:Theme.Icon="M5 8H19Q21 8 21 10V18Q21 20 19 20H5Q3 20 3 18V10Q3 8 5 8Z M6 4h12M10 11l5 3-5 3z"/>
+      <Button x:Name="ProfileTab" Content="Профиль" Tag="profile" Click="NavigateClick" Style="{StaticResource HeaderTab}"
+              local:Theme.Icon="M5 4v16M10 4v16M14 5l5 15">
+       <Button.ContextMenu><ContextMenu><MenuItem Header="Библиотека" Click="OpenLibrary"/></ContextMenu></Button.ContextMenu>
+      </Button>
+     </StackPanel>
     </StackPanel>
-    <Border x:Name="Brand" DockPanel.Dock="Left" Margin="{DynamicResource PageMargin}">
-     <Button Style="{StaticResource GhostButton}" Padding="0" FontWeight="Bold" FontSize="21" Content="MonoTube" Tag="brand" Click="NavigateClick" local:Theme.Icon="{StaticResource Icon.brand}" />
-    </Border>
-    <StackPanel x:Name="Nav" Orientation="Horizontal" DockPanel.Dock="Left">
-     <Button x:Name="Home" Content="Главная" local:Theme.Icon="{StaticResource Icon.home}" Padding="12,0" Tag="home" Style="{StaticResource GhostButton}" Click="NavigateClick"/>
-     <Button x:Name="Subscriptions" Content="Подписки" local:Theme.Icon="{StaticResource Icon.video}" Padding="12,0" Tag="subscriptions" Style="{StaticResource GhostButton}" Click="NavigateClick"/>
-     <Button x:Name="Library" Content="Библиотека" local:Theme.Icon="{StaticResource Icon.history}" Padding="12,0" Tag="history" Style="{StaticResource GhostButton}" Click="NavigateClick"/>
+    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+     <StackPanel x:Name="Actions" Orientation="Horizontal" VerticalAlignment="Center">
+      <Button Style="{StaticResource HeaderButton}" ToolTip="Настройки" Click="SettingsClick"
+              local:Theme.Icon="M4 7h10M18 7h2M4 17h2M10 17h10 M14 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>
+      <Button x:Name="Profile" Margin="8,0,0,0" Width="36" Height="36" Style="{StaticResource HeaderButton}" ToolTip="Профиль" Click="AccountClick">
+       <Ellipse x:Name="Avatar" Width="36" Height="36" Fill="#384766"/>
+      </Button>
+     </StackPanel>
+     <Button Style="{StaticResource HeaderButton}" Margin="8,0,0,0" ToolTip="Свернуть" Click="Minimize" local:Theme.Icon="M5 12h14"/>
+     <Button Style="{StaticResource HeaderButton}" Margin="8,0,0,0" x:Name="MaximizeButton" ToolTip="Развернуть" Click="Maximize"
+             local:Theme.Icon="M6 5H18Q19 5 19 6V18Q19 19 18 19H6Q5 19 5 18V6Q5 5 6 5Z"/>
+     <Button Style="{StaticResource HeaderButton}" Margin="8,0,0,0" ToolTip="Закрыть" Click="Exit" local:Theme.Icon="M6 6l12 12M18 6L6 18"/>
     </StackPanel>
-    <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource End16}">
-     <Button local:Theme.Icon="{StaticResource Icon.settings}" Style="{StaticResource IconButton}" ToolTip="Настройки" Click="SettingsClick"/>
-     <Button x:Name="Profile" Style="{StaticResource IconButton}" ToolTip="Аккаунт" Click="AccountClick">
-      <Ellipse x:Name="Avatar" Width="{StaticResource AvatarSize}" Height="{StaticResource AvatarSize}" Fill="{DynamicResource TextMuted}"/>
-     </Button>
-    </StackPanel>
-   </DockPanel>
-   <Grid x:Name="SearchArea" MaxWidth="560" Margin="8,0" Visibility="{Binding Visibility, ElementName=Actions}">
-      <TextBox x:Name="Query" Style="{StaticResource SearchBox}" Padding="16,0,48,0" TextChanged="Suggest" KeyDown="QueryKey"/>
+    <Grid Grid.Column="1" x:Name="SearchArea" MaxWidth="560" Margin="24,0,46,0" Visibility="{Binding Visibility, ElementName=Actions}">
+      <TextBox x:Name="Query" Style="{StaticResource SearchBox}" Background="{DynamicResource Surface}" FontSize="14"
+               Padding="18,0,48,0" TextChanged="Suggest" KeyDown="QueryKey"/>
+      <TextBlock Text="Поиск" Margin="19,0" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" FontSize="14" IsHitTestVisible="False">
+       <TextBlock.Style><Style TargetType="TextBlock">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Query}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+       </Style></TextBlock.Style>
+      </TextBlock>
       <Popup x:Name="Hints" PlacementTarget="{Binding ElementName=Query}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
        <Border Background="{DynamicResource Surface}" CornerRadius="{StaticResource PanelRadius}" Width="{Binding ActualWidth, ElementName=Query}" Padding="{StaticResource Inset8}">
         <StackPanel x:Name="Suggestions"/>
        </Border>
       </Popup>
 
-     <Button local:Theme.Icon="{StaticResource Icon.search}" Style="{StaticResource IconButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick" HorizontalAlignment="Right"/>
+     <Button local:Theme.Icon="M5 11a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M16 16l4 4" Margin="0,0,9,0" Foreground="{DynamicResource TextSecondary}" Style="{StaticResource HeaderButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick" HorizontalAlignment="Right"/>
     </Grid>
+   </Grid>
   </Grid>
   <Border x:Name="Offline" Visibility="Collapsed" Background="{DynamicResource Surface}" VerticalAlignment="Top" Margin="{StaticResource HeaderInset}" Padding="{StaticResource Inset8}">
    <TextBlock Style="{StaticResource Body}" Text="Нет подключения к сети" HorizontalAlignment="Center"/>

@@ -9,18 +9,63 @@ namespace MonoTube;
 
 public partial class AccountWindow
 {
-    private Task Front(Feed data, CancellationToken token)
+    private WrapPanel? resumeGrid;
+    private Video[] resumeItems = [];
+
+    private async Task Front(Feed data, CancellationToken token)
     {
-        var body = Body();
+        var body = new StackPanel { Margin = new Thickness(32, 8, 32, 48) };
+        Page.Children.Add(body);
         Filters(body);
+        TextBlock Heading(string text)
+        {
+            var label = Label(text, "H2");
+            label.FontWeight = FontWeights.Bold;
+            label.FontSize = 20;
+            label.LineHeight = 28;
+            label.Margin = Gap(bottom: 16);
+            label.RenderTransform = new TranslateTransform(0, -3);
+            return label;
+        }
+        var resume = new StackPanel { Visibility = Visibility.Collapsed, Margin = Gap(bottom: 8) };
+        resume.Children.Add(Heading("Продолжить просмотр"));
+        resumeGrid = new WrapPanel { Margin = Gap(right: -16) };
+        resume.Children.Add(resumeGrid);
+        body.Children.Add(resume);
+        body.Children.Add(Heading("Для вас"));
         results = new WrapPanel { Margin = Gap(right: -16) };
         body.Children.Add(results);
         Append(data);
-        return Task.CompletedTask;
+        var candidates = new List<Video>();
+        string cursor = "";
+        // History is paginated. Only fetch more when the first row is incomplete.
+        for (int page = 0; page < 4; page++)
+        {
+            Feed recent;
+            try { recent = await Catalog.Get("history", continuation: cursor, token: token); }
+            catch (CatalogException) { break; }
+            if (token.IsCancellationRequested) return;
+            candidates.AddRange(recent.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 98));
+            if (candidates.DistinctBy(v => v.Id).Count() >= HomeColumns ||
+                recent.Continuation == "" || recent.Continuation == cursor) break;
+            cursor = recent.Continuation;
+        }
+        if (token.IsCancellationRequested) return;
+        resumeItems = candidates.Concat(data.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 98))
+            .DistinctBy(v => v.Id).ToArray();
+        double previousWidth = -1;
+        Responsive(() =>
+        {
+            if (CardWidth == previousWidth) return;
+            previousWidth = CardWidth;
+            ShowVideos();
+        });
     }
 
-    private int Progress(Video item) => prefs.Resume.TryGetValue(item.Id, out var mark) && mark.Duration > 0
-        ? (int)Math.Clamp(mark.Seconds * 100 / mark.Duration, 0, 100) : Math.Clamp(item.Progress, 0, 100);
+    private int HomeColumns => Math.Max(1, (int)((ActualWidth - 48) / 306));
+
+    private double Progress(Video item) => prefs.Resume.TryGetValue(item.Id, out var mark) && mark.Duration > 0
+        ? Math.Clamp(mark.Seconds * 100 / mark.Duration, 0, 100) : Math.Clamp(item.Progress, 0, 100);
 
     private void Open(Video item)
     {
@@ -31,6 +76,7 @@ public partial class AccountWindow
     private FrameworkElement Card(Video item)
     {
         if (knownTitles.Count < 200 && !knownTitles.Contains(item.Title)) knownTitles.Add(item.Title);
+        bool home = route.Kind == "home";
         var transform = new ScaleTransform();
         var card = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent, Focusable = true };
         var preview = new Grid { RenderTransform = transform, RenderTransformOrigin = new Point(.5, .5) };
@@ -41,9 +87,16 @@ public partial class AccountWindow
             var time = new Border { Background = R<Brush>("TimeBg"), Padding = Gap(4, 0, 4), Margin = Gap(8, 8, 8, 8),
                 CornerRadius = R<CornerRadius>("LabelRadius"), Child = Label(item.Duration, "Caption", "White"),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+            if (home)
+            {
+                time.Background = new SolidColorBrush(Color.FromArgb(204, 0, 0, 0));
+                time.Padding = new Thickness(6, 0, 6, 0);
+                time.CornerRadius = new CornerRadius(6);
+                ((TextBlock)time.Child).FontSize = 12;
+            }
             preview.Children.Add(time);
         }
-        int progress = Progress(item);
+        double progress = Progress(item);
         var bar = new Border { Height = D("ProgressHeight"),
             VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left };
         bar.SetResourceReference(BackgroundProperty, "Primary");
@@ -55,7 +108,7 @@ public partial class AccountWindow
         tools.Visibility = Visibility.Collapsed;
         preview.Children.Add(tools);
         card.Children.Add(preview);
-        var details = new DockPanel { Margin = Gap(top: 12), Height = D("CardMetaHeight") };
+        var details = new DockPanel { Margin = Gap(top: 12), Height = home ? double.NaN : D("CardMetaHeight") };
         var avatar = Block("Surface", D("AvatarSize"), D("AvatarSize"), true);
         if (item.Id != "")
         {
@@ -71,7 +124,7 @@ public partial class AccountWindow
         title.LineHeight = 20;
         title.MaxHeight = 40;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        title.Margin = Gap(bottom: 4);
+        title.Margin = new Thickness(0, 0, 0, home ? 2 : 4);
         lines.Children.Add(title);
         var channel = Label(item.Channel, "Caption", "TextSecondary");
         if (item.ChannelId != "")
@@ -96,16 +149,20 @@ public partial class AccountWindow
             Pictures.Fill(thumb, item.Thumbnail, 560, token);
             Pictures.Fill(avatar, item.Avatar, 64, token);
         };
-        Responsive(() =>
+        void SizeCard()
         {
             card.Width = CardWidth;
             preview.Height = CardWidth * D("ThumbRatio");
             bar.Width = CardWidth * progress / 100;
-        });
+            if (home && progress > 0) bar.Width = Math.Min(CardWidth, Math.Max(6, bar.Width));
+            preview.Clip = new RectangleGeometry(new Rect(0, 0, CardWidth, preview.Height), 12, 12);
+        }
+        if (home) SizeCard();
+        else Responsive(SizeCard);
         void Zoom(bool hover)
         {
             preview.Effect = hover ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, Opacity = .4 } : null;
-            title.Opacity = hover ? 1 : .94;
+            title.Opacity = home || hover ? 1 : .94;
             Panel.SetZIndex(card, hover ? 1 : 0);
             tools.Visibility = hover ? Visibility.Visible : Visibility.Collapsed;
             var animation = new DoubleAnimation(hover ? D("CardScale") : 1, Theme.Motion("HoverDuration"))
@@ -151,7 +208,14 @@ public partial class AccountWindow
             quick.ToolTip = name;
             quick.Background = R<Brush>("TimeBg");
             quick.Foreground = R<Brush>("White");
-            quick.Margin = Gap(left: 4);
+            quick.Margin = home ? new Thickness(6,0,0,0) : Gap(left: 4);
+            if (home)
+            {
+                quick.Style = R<Style>("HomeQuick");
+                Theme.SetIcon(quick, Geometry.Parse(icon == "clock"
+                    ? "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M12 8v4l3 2"
+                    : "M4 7h16M4 12h10M4 17h10M18 13v8M14 17h8"));
+            }
             tools.Children.Add(quick);
         }
         if (item.Id != "")

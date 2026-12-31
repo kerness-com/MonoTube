@@ -78,8 +78,16 @@ public partial class AccountWindow : Window
     private Panel? results;
     private readonly HashSet<string> displayed = [];
     private readonly List<Action> resize = [];
-    private double Edge => ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
-    private double CardWidth => Math.Max(1, Math.Floor((ActualWidth - 2 * Edge + 16) / Math.Max(1, Math.Floor((ActualWidth - 2 * Edge + 16) / 296)) - 16));
+    private double Edge => route.Kind == "home" ? 32 : ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
+    private double CardWidth
+    {
+        get
+        {
+            double available = ActualWidth - 2 * Edge + 16;
+            double columns = route.Kind == "home" ? HomeColumns : Math.Max(1, Math.Floor(available / 296));
+            return Math.Max(1, Math.Floor(available / columns) - 16);
+        }
+    }
 
     public AccountWindow()
     {
@@ -97,7 +105,8 @@ public partial class AccountWindow : Window
         SizeChanged += (_, _) => UpdateSize();
         StateChanged += (_, _) =>
         {
-            Theme.UseIcon(MaximizeButton, WindowState == WindowState.Maximized ? "square_multiple" : "square");
+            Theme.SetIcon(MaximizeButton, Geometry.Parse(WindowState == WindowState.Maximized
+                ? "M8 8V4H20V16H16 M4 8H16V20H4Z" : "M6 5H18Q19 5 19 6V18Q19 19 18 19H6Q5 19 5 18V6Q5 5 6 5Z"));
         };
         Closed += (_, _) =>
         {
@@ -172,15 +181,15 @@ public partial class AccountWindow : Window
     private void UpdateSize()
     {
         compact = ActualWidth < D("CompactAt");
-        SearchArea.MaxWidth = Math.Clamp(ActualWidth - 2 * (Edge + (ActualWidth < 1720 ? 310 : 550)), 220, 560);
-        foreach (Button tab in Nav.Children)
+        bool labels = ActualWidth >= 1200;
+        foreach (var (button, name, width) in new[] { (Home, "Главная", 113), (Subscriptions, "Подписки", 124), (ProfileTab, "Профиль", 117) })
         {
-            tab.Content = ActualWidth < 1720 ? null : new Route((string)tab.Tag).Title;
-            if (tab == Home && ActualWidth >= 1720) tab.Content = "Главная";
-            if (tab == Library && ActualWidth >= 1720) tab.Content = "Библиотека";
-            tab.ToolTip = tab.Content == null ? tab == Home ? "Главная" : tab == Library ? "Библиотека" : "Подписки" : null;
+            button.Width = labels ? width : 44;
+            button.Padding = labels ? new Thickness(14, 0, 14, 0) : default;
+            button.Content = labels ? name : null;
+            button.ToolTip = labels ? null : name;
         }
-        Brand.Margin = new Thickness(Edge, 0, 16, 0);
+        ProfileTab.Margin = default;
         UpdateNav();
         foreach (var callback in resize.ToArray()) callback();
     }
@@ -189,11 +198,14 @@ public partial class AccountWindow : Window
     private void UpdateNav()
     {
         Nav.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
-        var active = route.Library ? Library : route.Kind == "home" ? Home : route.Kind == "subscriptions" ? Subscriptions : null;
+        var active = route.Kind == "profile" ? ProfileTab : route.Kind == "home" ? Home : route.Kind == "subscriptions" ? Subscriptions : null;
         foreach (Button b in Nav.Children)
         {
-            b.SetResourceReference(ForegroundProperty, b == active ? "OnPrimary" : "TextSecondary");
-            b.SetResourceReference(BackgroundProperty, b == active ? "Primary" : "TransparentBrush");
+            b.SetResourceReference(BorderBrushProperty, b == active ? "TransparentBrush" : "Surface2");
+            b.FontWeight = b == active ? FontWeights.SemiBold : FontWeights.Normal;
+            if (b == active) b.SetResourceReference(ForegroundProperty, "Primary");
+            else b.ClearValue(ForegroundProperty);
+            b.SetResourceReference(BackgroundProperty, b == active ? "NavTint" : "TransparentBrush");
         }
     }
 
@@ -209,6 +221,7 @@ public partial class AccountWindow : Window
     private void Exit(object sender, RoutedEventArgs e) => Close();
     private void NavigateClick(object sender, RoutedEventArgs e) => Go(new(((Button)sender).Tag is "brand" ? "home" : (string)((Button)sender).Tag));
     private void SettingsClick(object sender, RoutedEventArgs e) => Go(new("settings"));
+    private void OpenLibrary(object sender, RoutedEventArgs e) => Go(new("history"));
     private void AccountClick(object sender, RoutedEventArgs e) => Go(new("profile"));
 
     private void Back()
@@ -310,6 +323,8 @@ public partial class AccountWindow : Window
         fetching = false;
         more = "";
         results = null;
+        resumeGrid = null;
+        resumeItems = [];
         displayed.Clear();
         loadedVideos.Clear();
         filter = 0;
