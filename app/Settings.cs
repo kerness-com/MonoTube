@@ -122,6 +122,7 @@ public partial class AccountWindow
         Section("Воспроизведение");
         Row("Качество", Choice([0, 360, 480, 720, 1080, 1440, 2160], prefs.Quality,
             x => x == 0 ? "Авто" : x + "p", x => prefs.Quality = x), "Для новых видео");
+        Row("Показывать стримы и эфиры", Toggle(prefs.ShowStreams, x => prefs.ShowStreams = x), "Только в разделе подписок");
         Row("Продолжать с места остановки", Toggle(prefs.ContinuePlayback, x => prefs.ContinuePlayback = x));
         Row("Скорость", Choice([.5, .75, 1, 1.25, 1.5, 1.75, 2], prefs.Speed, x => x + "×", x => prefs.Speed = x));
         Row("Автопродолжение", Toggle(prefs.AutoPlay, x => prefs.AutoPlay = x));

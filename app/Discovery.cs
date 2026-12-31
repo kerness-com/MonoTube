@@ -117,8 +117,15 @@ public partial class AccountWindow
         if (liveGrid != null)
         {
             liveGrid.Children.Clear();
-            foreach (var video in loadedVideos.Where(v => v.Live && Allowed(v))) liveGrid.Children.Add(FeedCard(video));
-            ((StackPanel)((ScrollViewer)liveGrid.Parent).Parent).Visibility = liveGrid.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (!prefs.ShowStreams)
+            {
+                ((StackPanel)((ScrollViewer)liveGrid.Parent).Parent).Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                foreach (var video in loadedVideos.Where(v => v.Live && Allowed(v))) liveGrid.Children.Add(FeedCard(video));
+                ((StackPanel)((ScrollViewer)liveGrid.Parent).Parent).Visibility = liveGrid.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            }
         }
         int index = 0;
         foreach (var video in Selected(loadedVideos.Where(v => (liveGrid == null || !v.Live) && Allowed(v) && !excluded.Contains(v.Id))))
