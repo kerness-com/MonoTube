@@ -94,17 +94,6 @@ internal sealed class PlayerEngine : IDisposable
 
     private ulong nextCommand = 10;
     private readonly Dictionary<ulong, Action<bool>> completion = [];
-    [DllImport(Dll)] private static extern nint mpv_get_property_string(nint handle, string name);
-    [DllImport(Dll)] private static extern void mpv_free(nint data);
-
-    internal string? AudioId()
-    {
-        var value = mpv_get_property_string(handle, "aid");
-        if (value == 0) return null;
-        try { return Marshal.PtrToStringUTF8(value); }
-        finally { mpv_free(value); }
-    }
-
     internal void AddTrack(string command, string path, Action<bool> done)
     {
         ulong id = ++nextCommand;

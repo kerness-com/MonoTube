@@ -192,7 +192,6 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             _ = LoadSponsors(videoId, sponsorRequest.Token);
         }
         originalAudio = source.Audio;
-        loadedAudio.Clear();
         storyboard = source.Preview;
         chapters = source.Chapters;
         tracks = source.Tracks;
@@ -200,7 +199,6 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             source = new PlayerResolver.Media(source.Video, track, source.Subtitle, storyboard);
         else language = "Авто";
         engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
-        loadedAudio[language] = "1";
         UpdateButtons();
     }
 
@@ -350,7 +348,6 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         UpdateButtons();
     }
 
-    private readonly Dictionary<string,string> loadedAudio = [];
     private string? originalAudio;
     private Dictionary<string,string[]> captionTracks = [];
     private string captionName = "";
@@ -359,24 +356,13 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void SwitchAudio(string selected)
     {
-        if (language == selected || engine is not { Loaded:true } current) return;
+        if (language == selected || engine is not { Loaded:true }) return;
         string? url = selected == "Авто" ? originalAudio : tracks.GetValueOrDefault(selected);
-        if (loadedAudio.TryGetValue(selected, out var id))
-        {
-            current.Command("set", "aid", id);
-            language = selected;
-            return;
-        }
         if (url == null) { Failed?.Invoke("Дорожка недоступна"); return; }
-        // mpv keeps the old track playing until the new URL has opened.
-        current.AddTrack("audio-add", url, ok =>
-        {
-            if (engine != current) return;
-            var aid = current.AudioId();
-            if (!ok || aid == null) { Failed?.Invoke("Не удалось подключить дорожку"); return; }
-            loadedAudio[selected] = aid;
-            language = selected;
-        });
+        // Open both streams at the same timestamp. Adding another demuxer to
+        // the playing file can leave the video waiting on the old audio clock.
+        language = selected;
+        _ = LoadAsync(position);
     }
 
     private void SelectCaptions(Button owner) =>

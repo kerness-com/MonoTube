@@ -49,7 +49,9 @@ internal sealed class PlayerHost : DispatcherObject, IDisposable
 
     private void SourceChanged(object sender, SourceChangedEventArgs e)
     {
-        Reparent((e.NewSource as HwndSource)?.Handle ?? MessageOnly);
+        // WPF briefly disconnects the view when moving it to the fullscreen
+        // layer. Keep the swap chain on the same HWND during this transition.
+        if (e.NewSource is HwndSource source) Reparent(source.Handle);
         Arrange(sender, EventArgs.Empty);
     }
 
@@ -97,7 +99,7 @@ internal sealed class PlayerHost : DispatcherObject, IDisposable
         int radius = view is PlayerView { IsFullScreen: false, IsMini: false } ? (int)Math.Round(12 * dpi.DpiScaleX) : 0;
         var bounds = (x, y, width, height, clip, radius);
         if (bounds == previous) return;
-        previous = bounds;
+
         nint region = radius == 0 ? 0 : CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
         if (clip != 0)
         {
@@ -109,8 +111,13 @@ internal sealed class PlayerHost : DispatcherObject, IDisposable
                 DeleteObject(visible);
             }
         }
-        if (SetWindowRgn(Handle, region, true) == 0 && region != 0) DeleteObject(region);
-        SetWindowPos(Handle, 0, x, y, width, height, 0x0050); // SWP_SHOWWINDOW | SWP_NOACTIVATE
+        if (SetWindowRgn(Handle, region, true) == 0)
+        {
+            if (region != 0) DeleteObject(region);
+            return;
+        }
+        // Do not cache failed moves. Retry at the next layout pass.
+        if (SetWindowPos(Handle, 0, x, y, width, height, 0x0050)) previous = bounds;
     }
 
     internal void Detach()
