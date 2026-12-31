@@ -46,19 +46,12 @@ public partial class AccountWindow
     private void Filters(Panel body)
     {
         bool home = route.Kind == "home";
-        Panel chips;
-        if (home)
-        {
-            var row = new FeedGrid { Margin = Gap(right: -8, bottom: 16) };
-            Responsive(() => row.Columns = ActualWidth >= 1360 ? 7 : 4);
-            chips = row;
-        }
-        else chips = new WrapPanel { Margin = Gap(bottom: 16) };
-        string[] labels = ["Все", "Недавно загруженные", "Сегодня", "За неделю", "Популярные", "Непросмотренные", "Короткие", "Длинные"];
+        var chips = new WrapPanel { Margin = Gap(bottom: home ? 8 : 16) };
+        string[] labels = ["Все", "Недавно загруженные", "За неделю", "Популярные", "Непросмотренные", "Короткие", "Длинные"];
         string StyleFor(int i) => home ? i == filter ? "ActiveChip" : "HomeChip" : i == filter ? "PrimaryButton" : "SecondaryButton";
         foreach (var index in Enumerable.Range(0, labels.Length))
         {
-            if (home && index == 4) continue;
+            if (home && index == 3) continue;
             var chip = ButtonFor(labels[index], () =>
             {
                 filter = index;
@@ -66,9 +59,9 @@ public partial class AccountWindow
                 ShowVideos();
             }, StyleFor(index));
             chip.Tag = index;
-            if (!home) chip.Padding = Gap(12,0,12);
-            chip.Height = 40;
-            chip.FontSize = 14;
+            chip.Padding = Gap(12,0,12);
+            chip.Height = home ? 30 : 40;
+            chip.FontSize = home ? 13 : 14;
             chip.Margin = Gap(right: 8, bottom: 8);
             chips.Children.Add(chip);
         }
@@ -94,10 +87,9 @@ public partial class AccountWindow
         bool Allowed(Video v) => !prefs.Hidden.Contains(v.Id) && !prefs.Hidden.Contains(ChannelKey(v));
         IEnumerable<Video> Selected(IEnumerable<Video> source) => filter switch
         {
-            1 => source.OrderBy(Age), 2 => source.Where(v => Age(v) < 1),
-            3 => source.Where(v => Age(v) <= 7), 4 => source.OrderByDescending(Views),
-            5 => source.Where(v => Progress(v) == 0), 6 => source.Where(v => Seconds(v) is > 0 and < 240),
-            7 => source.Where(v => Seconds(v) >= 1200), _ => source
+            1 => source.OrderBy(Age), 2 => source.Where(v => Age(v) <= 7), 3 => source.OrderByDescending(Views),
+            4 => source.Where(v => Progress(v) == 0), 5 => source.Where(v => Seconds(v) is > 0 and < 240),
+            6 => source.Where(v => Seconds(v) >= 1200), _ => source
         };
         var excluded = new HashSet<string>();
         if (resumeGrid != null)

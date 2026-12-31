@@ -68,7 +68,7 @@ public partial class AccountWindow
             var avatar = Block("Surface2", 36, 36, true);
             avatar.VerticalAlignment = VerticalAlignment.Top;
             avatar.Margin = Gap(right: 12);
-            Pictures.Fill(avatar, entry.Avatar, 72, token);
+            Pictures.Fill(avatar, entry.Avatar, 72, token, entry.Author);
             row.Children.Add(avatar);
             var text = new StackPanel();
             row.Children.Add(text);

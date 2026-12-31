@@ -328,7 +328,6 @@ public partial class AccountWindow : Window
         text = text.Trim();
         prefs.Searches = prefs.Searches.Prepend(text).Distinct().Take(20).ToArray();
         prefs.Save();
-        Query.Text = text;
         Go(new("search", text));
     }
 
@@ -350,6 +349,8 @@ public partial class AccountWindow : Window
     {
         if (!loggedIn) return;
         if (remember && next != route) history.Push(route);
+        if (next.Kind == "search") Query.Text = next.Id;
+        else if (route.Kind == "search") Query.Clear();
         HideQuery();
         if (!restoring && (mini == null || next.Kind == "video")) StopPlayer();
         captureKey = null;
@@ -469,7 +470,7 @@ public partial class AccountWindow : Window
                 body.Children.Add(banner);
             }
             var avatar = Block("Surface", D("ChannelSize"), D("ChannelSize"), true);
-            Pictures.Fill(avatar, data.Avatar, 192, scope.Token);
+            Pictures.Fill(avatar, data.Avatar, 192, scope.Token, data.Title);
             var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = Gap(24, 0, 24), MaxWidth = D("HeroWidth") };
             name.Children.Add(Label(data.Title, "H1"));
             name.Children.Add(Label(data.Subscribers, "Body", "TextSecondary"));

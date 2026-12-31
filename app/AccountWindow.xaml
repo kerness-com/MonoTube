@@ -1,6 +1,6 @@
 <Window x:Class="MonoTube.AccountWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MonoTube"
- Title="MonoTube" Icon="MonoTube256.png" Style="{StaticResource AppWindow}" WindowStartupLocation="CenterScreen"
+ Title="MonoTube" Icon="MonoTube.ico" Style="{StaticResource AppWindow}" WindowStartupLocation="CenterScreen"
  Width="{StaticResource WindowWidth}" Height="{StaticResource WindowHeight}"
  MinWidth="{StaticResource WindowMinWidth}" MinHeight="{StaticResource WindowMinHeight}"
  WindowStyle="None" UseLayoutRounding="True" PreviewKeyDown="Shortcut">

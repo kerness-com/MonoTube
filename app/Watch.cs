@@ -191,7 +191,7 @@ public partial class AccountWindow
         if (data.Title.Length != 0) name.Text = data.Title;
         var channelId = data.ChannelId.StartsWith("UC", StringComparison.Ordinal) ? data.ChannelId : item.ChannelId;
         var avatar = Block("Surface", 36, 36, true);
-        Pictures.Fill(avatar, data.Avatar == "" ? item.Avatar : data.Avatar, 80, token);
+        Pictures.Fill(avatar, data.Avatar == "" ? item.Avatar : data.Avatar, 80, token, data.Channel == "" ? item.Channel : data.Channel);
         var info = new StackPanel { Margin = new Thickness(8,0,20,0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 210 };
         var channelName = Label(data.Channel == "" ? item.Channel : data.Channel, "Caption");
         channelName.FontWeight = FontWeights.Bold;
