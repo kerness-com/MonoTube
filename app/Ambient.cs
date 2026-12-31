@@ -85,40 +85,34 @@ internal sealed partial class PlayerView
         colors.Clear();
         if (!ambient || disposed || mini || fullscreen || !IsLoaded ||
             Parent is not Grid { Parent: Grid surround } || Window.GetWindow(this) is not AccountWindow window) return;
-        void Layer(Grid host, bool outer)
+        var brush = new RadialGradientBrush
         {
-            var layer = new Grid { IsHitTestVisible = false, Opacity = outer ? .24 : .62,
-                Margin = new Thickness(outer ? 0 : -72) };
-            foreach (var center in new Point[] { new(0,.5), new(1,.5), new(.5,0), new(.5,1) })
-            {
-                bool side = center.X != .5;
-                var origin = outer ? center : new Point(1 - center.X, 1 - center.Y);
-                var brush = new RadialGradientBrush { Center = origin, GradientOrigin = origin,
-                    RadiusX = side ? 1 : .58, RadiusY = side ? .58 : 1 };
-                var stop = new GradientStop(Colors.Transparent, 0);
-                colors.Add(stop);
-                brush.GradientStops.Add(stop);
-                brush.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
-                var strip = new Border { Background = brush };
-                if (side)
-                {
-                    strip.Width = 72;
-                    strip.HorizontalAlignment = center.X == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                }
-                else
-                {
-                    strip.Height = 72;
-                    strip.VerticalAlignment = center.Y == 0 ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-                }
-                layer.Children.Add(strip);
-            }
-            if (outer) host.Children.Add(layer);
-            else host.Children.Insert(0, layer);
-            lights.Add(layer);
-        }
-        Layer(surround, false);
-        Layer(window.Root, true);
+            GradientOrigin = new Point(.5, .5),
+            Center = new Point(.5, .5),
+            RadiusX = .72,
+            RadiusY = .72,
+            SpreadMethod = GradientSpreadMethod.Pad
+        };
+        var center = new GradientStop(Colors.Transparent, 0);
+        var edge = new GradientStop(Colors.Transparent, .72);
+        var clear = new GradientStop(Colors.Transparent, 1);
+        brush.GradientStops.Add(center);
+        brush.GradientStops.Add(edge);
+        brush.GradientStops.Add(clear);
+        colors.Add(center);
+        colors.Add(edge);
+
+        var glow = new Grid
+        {
+            IsHitTestVisible = false,
+            Margin = new Thickness(-96),
+            Opacity = .58,
+            Background = brush
+        };
+        surround.Children.Insert(0, glow);
+        lights.Add(glow);
         nextSample = 0;
+        sampleInterval = 1000;
     }
 
     private void ToggleAmbient()
