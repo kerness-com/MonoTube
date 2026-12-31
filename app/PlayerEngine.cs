@@ -48,6 +48,10 @@ internal sealed class PlayerEngine : IDisposable
             Option("demuxer-max-back-bytes", "64MiB");
             Option("tls-verify", "yes");
             Option("network-timeout", "8");
+            // Bound each HTTP range so separate video and audio streams can fill
+            // the cache in bursts. This libmpv build uses curl for HTTPS.
+            if (PlayerResolver.Trusted(media.Video, ".googlevideo.com"))
+                Option("curl-max-request-size", "1048576");
             Option("cache-pause-initial", "no");
             Option("osd-level", "0");
             Option("title", "MonoTube");
