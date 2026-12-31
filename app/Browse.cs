@@ -13,18 +13,37 @@ public partial class AccountWindow
     // rather than the fixed 8/16 DIP margins between them.
     private sealed class FeedGrid : UniformGrid
     {
+        private double Boundary(double width, int column)
+        {
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            return Math.Round(width * dpi * column / Columns) / dpi;
+        }
+
+        protected override Size MeasureOverride(Size available)
+        {
+            if (Columns < 1 || !double.IsFinite(available.Width)) return base.MeasureOverride(available);
+            double height = 0;
+            for (int i = 0; i < Children.Count; i++)
+            {
+                int col = i % Columns;
+                double width = Boundary(available.Width, col + 1) - Boundary(available.Width, col);
+                Children[i].Measure(new Size(width, available.Height));
+                height = Math.Max(height, Children[i].DesiredSize.Height);
+            }
+            int rows = (Children.Count + Columns - 1) / Columns;
+            return new Size(available.Width, rows * height);
+        }
+
         protected override Size ArrangeOverride(Size size)
         {
             if (Columns < 1 || Children.Count == 0) return size;
-            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
-            double EdgeAt(int column) => Math.Round(size.Width * dpi * column / Columns) / dpi;
             int rows = (Children.Count + Columns - 1) / Columns;
             double height = size.Height / rows;
             for (int i = 0; i < Children.Count; i++)
             {
                 int col = i % Columns;
-                double left = EdgeAt(col);
-                Children[i].Arrange(new Rect(left, i / Columns * height, EdgeAt(col + 1) - left, height));
+                double left = Boundary(size.Width, col);
+                Children[i].Arrange(new Rect(left, i / Columns * height, Boundary(size.Width, col + 1) - left, height));
             }
             return size;
         }
