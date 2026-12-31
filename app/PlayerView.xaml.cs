@@ -43,7 +43,8 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         set
         {
             fullscreen = value;
-            Theme.UseIcon(Fullscreen, value ? "full_screen_minimize" : "full_screen_maximize");
+            Theme.SetIcon(Fullscreen, Geometry.Parse(value ? "M4 9h5V4M15 4v5h5M20 15h-5v5M9 20v-5H4" : "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"));
+            Shade.CornerRadius = value ? default : new CornerRadius(0,0,12,12);
             Fullscreen.ToolTip = value ? "Выйти из полноэкранного режима (Esc)" : "Во весь экран (F)";
             Reveal();
         }
@@ -426,7 +427,12 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void UpdateButtons()
     {
-        foreach (var b in new[] { MiniPlay, Play }) Theme.UseIcon(b, ended ? "arrow_sync" : paused ? "play" : "pause");
+        foreach (var b in new[] { MiniPlay, Play })
+        {
+            b.Tag = "play";
+            if (paused && !ended) Theme.SetIcon(b, Geometry.Parse("M7 5l12 7-12 7z"));
+            else Theme.UseIcon(b, ended ? "arrow_sync" : "pause");
+        }
         MiniPlay.ToolTip = Play.ToolTip = ended ? "Смотреть снова" : paused ? "Воспроизвести (K)" : "Пауза (K)";
         Captions.IsEnabled = SubtitleUrl != null;
         Captions.Background = (Brush)FindResource(captions && SubtitleUrl != null ? "Secondary" : "TransparentBrush");
@@ -446,7 +452,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         volume = Math.Clamp(value, 0, 100);
         muted = mute || volume == 0;
         engine?.Command("set", "volume", PlayerEngine.Number(muted ? 0 : volume));
-        Theme.UseIcon(Mute, muted ? "speaker_mute" : "speaker_2");
+        Theme.SetIcon(Mute, Geometry.Parse(muted ? "M4 9v6h4l5 4V5L8 9zM16 9l6 6M16 15l6-6" : "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"));
         Level.Width = muted ? 0 : Volume.Width * volume / 100;
         VolumeThumb.RenderTransform = new TranslateTransform(Level.Width - VolumeThumb.Width / 2, 0);
     }

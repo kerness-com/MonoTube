@@ -24,27 +24,40 @@ public partial class AccountWindow
 
     private async Task Watch(Video item, CancellationToken token)
     {
+        var columns = new Grid { Margin = new Thickness(48, 8, 48, 48) };
+        columns.ColumnDefinitions.Add(new());
+        columns.ColumnDefinitions.Add(new() { Width = new GridLength(384) });
+        var main = new StackPanel();
+        var side = new StackPanel { Width = 360, Margin = Gap(left: 24) };
+        Grid.SetColumn(side, 1);
+        columns.Children.Add(main);
+        columns.Children.Add(side);
+        Page.Children.Add(columns);
+
         var frame = new Grid { Background = R<Brush>("VideoBlack") };
+        var surround = new Grid();
+        if (prefs.Glow) surround.Effect = new System.Windows.Media.Effects.DropShadowEffect
+            { Color = Color.FromRgb(47,111,143), ShadowDepth = 0, BlurRadius = 80, Opacity = .28 };
+        surround.Children.Add(frame);
+        main.Children.Add(surround);
         viewport = frame;
         Responsive(() =>
         {
-            frame.Margin = new Thickness(Edge, 0, Edge, 0);
-            frame.Height = Math.Min(Math.Max(0, Root.ActualWidth - 2 * Edge) * D("ThumbRatio"), Root.ActualHeight * D("PlayerRatio"));
+            double width = Math.Max(0, Root.ActualWidth - 96 - 384);
+            frame.Height = width * 9 / 16;
+            frame.Clip = new RectangleGeometry(new Rect(0,0,width,frame.Height),12,12);
         });
-        Page.Children.Add(frame);
         if (restoring && player != null)
         {
             restoring = false;
             frame.Children.Add(player);
         }
         else BeginPlayback(item, frame);
-        var body = Body();
-        var name = Label(item.Title, "H1");
-        name.FontSize = 22;
-        name.LineHeight = 30;
+        var name = Label(item.Title, "H2");
+        name.FontWeight = FontWeights.Bold;
         name.TextWrapping = TextWrapping.Wrap;
-        name.Margin = Gap(bottom: 16);
-        body.Children.Add(name);
+        name.Margin = new Thickness(0,20,0,12);
+        main.Children.Add(name);
         Feed data;
         try { data = await Catalog.Get("video", item.Id, token: token); }
         catch
@@ -55,19 +68,17 @@ public partial class AccountWindow
         if (token.IsCancellationRequested) return;
         following = data.Items.FirstOrDefault();
         if (data.Title.Length != 0) name.Text = data.Title;
-        var columns = new Grid();
-        columns.ColumnDefinitions.Add(new());
-        columns.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        var main = new StackPanel();
-        columns.Children.Add(main);
         var channelId = data.ChannelId.StartsWith("UC", StringComparison.Ordinal) ? data.ChannelId : item.ChannelId;
-        var avatar = Block("Surface", S(40), S(40), true);
+        var avatar = Block("Surface", 36, 36, true);
         Pictures.Fill(avatar, data.Avatar == "" ? item.Avatar : data.Avatar, 80, token);
-        var info = new StackPanel { Margin = Gap(12, 0, 12), VerticalAlignment = VerticalAlignment.Center, MaxWidth = D("CardWidth") };
-        info.Children.Add(Label(data.Channel == "" ? item.Channel : data.Channel));
-        info.Children.Add(Label(data.Subscribers, "Caption", "TextSecondary"));
+        var info = new StackPanel { Margin = new Thickness(8,0,20,0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 210 };
+        var channelName = Label(data.Channel == "" ? item.Channel : data.Channel, "Caption");
+        channelName.FontWeight = FontWeights.Bold;
+        info.Children.Add(channelName);
+        var subscribers = Label(data.Subscribers, "Caption", "TextSecondary");
+        subscribers.FontSize = 13;
+        subscribers.Margin = new Thickness(0,2,0,0);
+        info.Children.Add(subscribers);
         var person = Line(avatar, info);
         if (channelId != "")
         {
@@ -78,14 +89,23 @@ public partial class AccountWindow
         var channel = Line(person);
         void AddAction(Panel parent, string label, string kind, string id)
         {
-            var button = ButtonFor(label, () => { }, kind == "subscribe" ? "PrimaryButton" : "SecondaryButton",
-                kind switch { "like" => "thumb_like", "dislike" => "thumb_dislike", "saveLater" => "clock", _ => "add" });
+            var button = ButtonFor(label, () => { }, kind == "subscribe" ? "ActiveChip" : "PillButton");
             button.Height = 36;
-            button.FontSize = 14;
-            button.Padding = Gap(12,0,12);
+            if (kind != "subscribe")
+            {
+                const string like = "M7 10v10H4V10zM7 10l4-7c2 0 3 1 2 4l-.5 2H19a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7";
+                var icon = Geometry.Parse(kind == "saveLater" ? "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M12 8v4l3 2" : like);
+                if (kind == "dislike")
+                {
+                    icon = icon.Clone();
+                    icon.Transform = new RotateTransform(180,12,12);
+                }
+                Theme.SetIcon(button, icon);
+                if (label.Length == 0) button.Content = null;
+            }
             System.Windows.Automation.AutomationProperties.SetName(button, kind switch
             { "like" => "Нравится", "dislike" => "Не нравится", _ => label });
-            button.Margin = Gap(right: 8, bottom: 8);
+            button.Margin = kind == "subscribe" ? default : Gap(right: 8);
             button.Click += async (_, _) =>
             {
                 button.IsEnabled = false;
@@ -106,60 +126,36 @@ public partial class AccountWindow
         if (channelId != "") AddAction(channel, "Подписаться", "subscribe", channelId);
         var toolbar = Line();
         toolbar.VerticalAlignment = VerticalAlignment.Center;
-        var rating = Line();
-        AddAction(rating, data.Likes, "like", item.Id);
-        AddAction(rating, "", "dislike", item.Id);
-        foreach (Button button in rating.Children)
-        {
-            button.Background = Brushes.Transparent;
-            button.Margin = default;
-            if (button.Content is "") button.Content = null;
-        }
-        rating.Children.Insert(1, Block("BorderBrush", 1, 20));
-        var capsule = Block("Secondary");
-        capsule.CornerRadius = new CornerRadius(18);
-        capsule.Margin = Gap(right: 8, bottom: 8);
-        capsule.Child = rating;
-        toolbar.Children.Add(capsule);
+        AddAction(toolbar, data.Likes, "like", item.Id);
+        AddAction(toolbar, "", "dislike", item.Id);
         AddAction(toolbar, "Позже", "saveLater", item.Id);
-        var extra = ButtonFor("Ещё", () => {}, "SecondaryButton", "more_horizontal");
-        extra.Click += (_, _) =>
-        {
-            var menu = new ContextMenu { PlacementTarget = extra };
-            void Entry(string title, Action action)
-            {
-                var row = new MenuItem { Header = title };
-                row.Click += (_, _) => action();
-                menu.Items.Add(row);
-            }
-            Entry("Добавить в плейлист", () => ChoosePlaylist(item, extra));
-            Entry("Скачать", () => Download(item));
-            Entry("Открыть в браузере", () => OpenBrowser(item.Link));
-            menu.IsOpen = true;
-        };
-        foreach (var button in new[] { ButtonFor("Мини-плеер", ToggleMini, "SecondaryButton", "picture_in_picture"), extra })
-        {
-            button.Padding = Gap(12,0,12);
-            button.FontSize = 14;
-            button.Height = 36;
-            button.Margin = Gap(right: 8, bottom: 8);
-            toolbar.Children.Add(button);
-        }
-        var controls = new WrapPanel();
+        var miniButton = ButtonFor("Мини-плеер", ToggleMini, "PillButton");
+        Theme.SetIcon(miniButton, Geometry.Parse("M5 5H19Q21 5 21 7V17Q21 19 19 19H5Q3 19 3 17V7Q3 5 5 5Z M12 12H19V17H12Z"));
+        toolbar.Children.Add(miniButton);
+        var controls = new Grid();
+        controls.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        controls.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        channel.HorizontalAlignment = HorizontalAlignment.Left;
         controls.Children.Add(channel);
         controls.Children.Add(toolbar);
+        controls.SizeChanged += (_, _) =>
+        {
+            bool wrap = channel.DesiredSize.Width + toolbar.DesiredSize.Width + 8 > controls.ActualWidth;
+            toolbar.HorizontalAlignment = wrap ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            toolbar.Margin = wrap ? Gap(top: 8) : default;
+            Grid.SetRow(toolbar, wrap ? 1 : 0);
+        };
         main.Children.Add(controls);
         var box = Block("Surface");
-        box.Padding = Gap(16,12,16,12);
-        box.Margin = Gap(top: 16, bottom: 16);
+        box.Padding = new Thickness(16);
+        box.Margin = Gap(top: 16, bottom: 32);
         var content = new StackPanel();
         box.Child = content;
         main.Children.Add(box);
         var stats = Label(Video.Join(data.Views == "" ? item.Views : data.Views, data.Date == "" ? item.Date : data.Date), "Caption");
-        stats.FontWeight = FontWeights.SemiBold;
+        stats.FontWeight = FontWeights.Bold;
         content.Children.Add(stats);
-        var description = Label("");
-        description.Margin = Gap(top: 8);
+        var description = Label("", "Caption");
         int offset = 0;
         foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(
             data.Description, @"https?://[^\s<>]+|\b(?:\d{1,2}:)?\d{1,2}:[0-5]\d\b"))
@@ -177,44 +173,46 @@ public partial class AccountWindow
             offset = match.Index + value.Length;
         }
         description.Inlines.Add(data.Description[offset..]);
-        description.TextWrapping = TextWrapping.Wrap;
-        description.MaxHeight = D("DescriptionHeight");
-        content.Children.Add(description);
         if (data.Description.Length > 0)
         {
+            var details = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
             var expand = ButtonFor("Ещё", () => { });
-            expand.HorizontalAlignment = HorizontalAlignment.Left;
+            expand.Padding = Gap(left: 4);
+            expand.Height = 20;
+            expand.FontSize = 14;
+            expand.SetResourceReference(ForegroundProperty, "Primary");
+            expand.VerticalAlignment = VerticalAlignment.Bottom;
+            DockPanel.SetDock(expand, Dock.Right);
+            details.Children.Add(expand);
+            details.Children.Add(description);
+            description.MaxHeight = 20;
             expand.Click += (_, _) =>
             {
-                bool collapsed = !double.IsPositiveInfinity(description.MaxHeight);
-                description.MaxHeight = collapsed ? double.PositiveInfinity : D("DescriptionHeight");
+                bool collapsed = description.MaxHeight == 20;
+                description.TextWrapping = collapsed ? TextWrapping.Wrap : TextWrapping.NoWrap;
+                description.MaxHeight = collapsed ? double.PositiveInfinity : 20;
                 expand.Content = collapsed ? "Свернуть" : "Ещё";
             };
-            content.Children.Add(expand);
+            content.Children.Add(details);
         }
+        var moreActions = new ContextMenu();
+        void Entry(string title, Action action)
+        {
+            var row = new MenuItem { Header = title };
+            row.Click += (_, _) => action();
+            moreActions.Items.Add(row);
+        }
+        Entry("Добавить в плейлист", () => ChoosePlaylist(item, box));
+        Entry("Скачать", () => Download(item));
+        Entry("Открыть в браузере", () => OpenBrowser(item.Link));
+        box.ContextMenu = moreActions;
         if (data.CommentsToken.Length > 0) Comments(main, item.Id, data.CommentsToken, token);
-        var side = new StackPanel();
-        if (data.Items.Length > 0)
+        foreach (var video in data.Items.Take(24))
         {
-            side.Children.Add(Label("Похожие", "H2"));
-            var related = new WrapPanel { Margin = Gap(top: 16) };
-            foreach (var video in data.Items.Take(24))
-            {
-                var card = Card(video);
-                card.Margin = Gap(right: 16, bottom: 24);
-                related.Children.Add(card);
-            }
-            side.Children.Add(related);
+            var card = Card(video, related: true);
+            card.Margin = Gap(bottom: 12);
+            side.Children.Add(card);
         }
-        columns.Children.Add(side);
-        Responsive(() =>
-        {
-            Grid.SetColumn(side, compact ? 0 : 1);
-            Grid.SetRow(side, compact ? 1 : 0);
-            side.Width = compact ? double.NaN : CardWidth + 16;
-            side.Margin = compact ? Gap(top: 32) : Gap(left: 32);
-        });
-        body.Children.Add(columns);
     }
 
     private void Comments(StackPanel parent, string id, string continuation, CancellationToken token)
@@ -225,8 +223,18 @@ public partial class AccountWindow
         void Render()
         {
             block.Children.Clear();
-            var sort = ButtonFor(newest ? "Сначала новые" : "Популярные", () => { newest = !newest; Render(); }, icon: "arrow_sort");
-            block.Children.Add(Line(Label($"Комментарии · {comments.Count}", "H2"), sort));
+            var heading = Label($"Комментарии · {comments.Count}", "H2");
+            var sort = new ContextMenu();
+            foreach (var label in new[] { "Популярные", "Сначала новые" })
+            {
+                var order = new MenuItem { Header = label, IsChecked = newest == (label == "Сначала новые") };
+                order.Click += (_, _) => { newest = label == "Сначала новые"; Render(); };
+                sort.Items.Add(order);
+            }
+            heading.ContextMenu = sort;
+            heading.Cursor = Cursors.Hand;
+            heading.MouseLeftButtonUp += (_, _) => { sort.PlacementTarget = heading; sort.IsOpen = true; };
+            block.Children.Add(heading);
             foreach (var entry in newest ? comments.OrderBy(c => Age(new Video { Date = c.Date })).ToList() : comments)
             {
                 var row = new DockPanel { Margin = Gap(top: 24) };
@@ -240,10 +248,10 @@ public partial class AccountWindow
                 var date = Label("  " + entry.Date, "Caption", "TextSecondary");
                 author.FontSize = date.FontSize = 13;
                 var message = Label(entry.Body, "Caption");
-                message.LineHeight = 21;
+                message.LineHeight = 20;
                 message.TextWrapping = TextWrapping.Wrap;
-                message.MaxHeight = 84;
-                message.MouseLeftButtonUp += (_, _) => message.MaxHeight = message.MaxHeight == 84 ? double.PositiveInfinity : 84;
+                message.MaxHeight = 80;
+                message.MouseLeftButtonUp += (_, _) => message.MaxHeight = message.MaxHeight == 80 ? double.PositiveInfinity : 80;
                 var text = new StackPanel();
                 text.Children.Add(Line(author, date));
                 text.Children.Add(message);
@@ -251,7 +259,13 @@ public partial class AccountWindow
                 var icon = new System.Windows.Shapes.Path { Data = R<Geometry>("Icon.thumb_like"), Stretch = Stretch.Uniform,
                     Width = 16, Height = 16, Margin = Gap(right: 8) };
                 icon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextSecondary");
-                text.Children.Add(Line(icon, likes, Label(entry.Replies == "" ? "" : "     Ответов · " + entry.Replies, "Caption", "Primary")));
+                likes.FontSize = 13;
+                var replies = Label(entry.Replies is "" or "0" ? "" : "Ответы: " + entry.Replies, "Caption", "Primary");
+                replies.FontSize = 13;
+                replies.Margin = new Thickness(14,0,0,0);
+                var actions = Line(icon, likes, replies);
+                actions.Margin = new Thickness(0,6,0,0);
+                text.Children.Add(actions);
                 row.Children.Add(text);
                 block.Children.Add(row);
             }

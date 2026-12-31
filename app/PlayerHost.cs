@@ -23,11 +23,13 @@ internal sealed class PlayerHost : DispatcherObject, IDisposable
     [DllImport("user32")] private static extern bool ShowWindow(nint hwnd, int command);
     [DllImport("user32")] private static extern int SetWindowRgn(nint hwnd, nint region, bool redraw);
     [DllImport("gdi32")] private static extern nint CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32")] private static extern nint CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
+    [DllImport("gdi32")] private static extern int CombineRgn(nint dest, nint left, nint right, int mode);
     [DllImport("gdi32")] private static extern bool DeleteObject(nint obj);
 
     private readonly FrameworkElement view;
     private nint parent;
-    private (int X, int Y, int Width, int Height, int Clip)? previous;
+    private (int X, int Y, int Width, int Height, int Clip, int Radius)? previous;
     internal nint Handle { get; }
 
     internal PlayerHost(FrameworkElement target)
@@ -92,10 +94,21 @@ internal sealed class PlayerHost : DispatcherObject, IDisposable
         int height = (int)Math.Round(view.ActualHeight * dpi.DpiScaleY);
         int clip = Math.Max(-y, (int)Math.Ceiling(ClippedTop(view) * dpi.DpiScaleY));
         if (width <= 0 || height <= clip) { Hide(); return; }
-        var bounds = (x, y, width, height, clip);
+        int radius = view is PlayerView { IsFullScreen: false, IsMini: false } ? (int)Math.Round(12 * dpi.DpiScaleX) : 0;
+        var bounds = (x, y, width, height, clip, radius);
         if (bounds == previous) return;
         previous = bounds;
-        nint region = clip == 0 ? 0 : CreateRectRgn(0, clip, width, height);
+        nint region = radius == 0 ? 0 : CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
+        if (clip != 0)
+        {
+            nint visible = CreateRectRgn(0, clip, width, height);
+            if (region == 0) region = visible;
+            else
+            {
+                CombineRgn(region, region, visible, 1); // RGN_AND
+                DeleteObject(visible);
+            }
+        }
         if (SetWindowRgn(Handle, region, true) == 0 && region != 0) DeleteObject(region);
         SetWindowPos(Handle, 0, x, y, width, height, 0x0050); // SWP_SHOWWINDOW | SWP_NOACTIVATE
     }

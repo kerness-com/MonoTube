@@ -9,13 +9,13 @@
                 <ResourceDictionary Source="Themes/Dark.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <SolidColorBrush x:Key="Black" Color="Black"/>
-            <SolidColorBrush x:Key="LoadedTrack" Color="#59FFFFFF"/>
+            <SolidColorBrush x:Key="LoadedTrack" Color="#4DFFFFFF"/>
             <SolidColorBrush x:Key="Scrim" Color="#CC000000"/>
             <LinearGradientBrush x:Key="Fade" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0" Color="#00000000"/>
                 <GradientStop Offset="1" Color="#D9000000"/>
             </LinearGradientBrush>
-            <sys:Double x:Key="FadeHeight">140</sys:Double>
+            <sys:Double x:Key="FadeHeight">108</sys:Double>
             <sys:Double x:Key="BarHeight">40</sys:Double>
             <sys:Double x:Key="TrackSize">4</sys:Double>
             <sys:Double x:Key="TrackHover">6</sys:Double>
@@ -27,7 +27,7 @@
             <Thickness x:Key="TrackPadding">8,0</Thickness>
             <Thickness x:Key="HoverPadding">8,4</Thickness>
             <Thickness x:Key="UndoMargin">0,0,24,96</Thickness>
-            <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource PlayerIconButton}">
+            <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource HeaderButton}">
                 <Setter Property="Margin" Value="4,0"/><Setter Property="Width" Value="{StaticResource BarHeight}"/>
                 <Setter Property="Height" Value="{StaticResource BarHeight}"/>
                 <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip,RelativeSource={RelativeSource Self}}"/>
@@ -62,15 +62,15 @@
         <Popup x:Name="ToolsPopup" Placement="Relative" PlacementTarget="{Binding ElementName=Surface}"
                AllowsTransparency="True" StaysOpen="True">
         <Grid x:Name="Overlay" Background="{StaticResource TransparentBrush}" ClipToBounds="True">
-        <Border x:Name="Shade" Height="{StaticResource FadeHeight}" VerticalAlignment="Bottom"
+        <Border x:Name="Shade" CornerRadius="0,0,12,12" Height="{StaticResource FadeHeight}" VerticalAlignment="Bottom"
                 Background="{StaticResource Fade}" IsHitTestVisible="False"/>
         <Grid x:Name="Bar" Margin="{StaticResource BarPadding}" VerticalAlignment="Bottom">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Grid x:Name="Track" Height="{StaticResource PlayerIconSize}"
+            <Grid x:Name="Track" Height="20"
                   Background="{StaticResource TransparentBrush}" Cursor="Hand">
-                <Border Style="{StaticResource ProgressLine}" HorizontalAlignment="Stretch" Background="{StaticResource Secondary}"/>
+                <Border Style="{StaticResource ProgressLine}" HorizontalAlignment="Stretch" Background="#40FFFFFF"/>
                 <Border x:Name="Buffered" Style="{StaticResource ProgressLine}" Background="{StaticResource LoadedTrack}"/>
                 <Border x:Name="Played" Style="{StaticResource ProgressLine}" Background="{DynamicResource Primary}"/>
                 <Grid x:Name="Marks" IsHitTestVisible="False"/>
@@ -83,12 +83,12 @@
                     </Style></Ellipse.Style>
                 </Ellipse>
             </Grid>
-            <DockPanel Grid.Row="1" LastChildFill="False">
-                <Button x:Name="Play" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.play}" ToolTip="Воспроизвести (K)"/>
-                <Button x:Name="Back" Style="{StaticResource Tool}" Width="{StaticResource BarHeight}" local:Theme.Icon="{StaticResource Icon.skip_back_10}" ToolTip="Назад на 10 с (J)"/>
-                <Button x:Name="Forward" Style="{StaticResource Tool}" Width="{StaticResource BarHeight}" local:Theme.Icon="{StaticResource Icon.skip_forward_10}" ToolTip="Вперёд на 10 с (L)"/>
+            <DockPanel Grid.Row="1" LastChildFill="False" Margin="-4,0">
+                <Button x:Name="Play" Tag="play" Style="{StaticResource Tool}" local:Theme.Icon="M7 5l12 7-12 7z" ToolTip="Воспроизвести (K)"/>
+                <Button x:Name="Back" Style="{StaticResource Tool}" Width="{StaticResource BarHeight}" local:Theme.Icon="M5 5v5h5M5.5 10A7 7 0 1 1 5 14" ToolTip="Назад на 10 с (J)"/>
+                <Button x:Name="Forward" Style="{StaticResource Tool}" Width="{StaticResource BarHeight}" local:Theme.Icon="M19 5v5h-5M18.5 10a7 7 0 1 0 .5 4" ToolTip="Вперёд на 10 с (L)"/>
                 <StackPanel x:Name="Sound" Orientation="Horizontal" Background="{StaticResource TransparentBrush}">
-                    <Button x:Name="Mute" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.speaker_2}" ToolTip="Звук (M)"/>
+                    <Button x:Name="Mute" Style="{StaticResource Tool}" local:Theme.Icon="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12" ToolTip="Звук (M)"/>
                     <Grid x:Name="SliderHost" Width="0" ClipToBounds="True">
                         <Grid x:Name="Volume" Width="{StaticResource VolumeWidth}" HorizontalAlignment="Left"
                               Background="{StaticResource TransparentBrush}" Margin="{StaticResource TrackPadding}" Cursor="Hand">
@@ -99,11 +99,11 @@
                         </Grid>
                     </Grid>
                 </StackPanel>
-                <TextBlock x:Name="Clock" Typography.NumeralAlignment="Tabular" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="{StaticResource TrackPadding}"/>
-                <Button x:Name="Fullscreen" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.full_screen_maximize}" ToolTip="Во весь экран (F)"/>
-                <Button x:Name="Mini" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.picture_in_picture}" ToolTip="Мини-плеер (I)"/>
-                <Button x:Name="Options" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.settings}" ToolTip="Настройки плеера"/>
-                <Button x:Name="Captions" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.closed_caption}" ToolTip="Субтитры (C)"/>
+                <TextBlock x:Name="Clock" Typography.NumeralAlignment="Tabular" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="{StaticResource TrackPadding}"/>
+                <Button x:Name="Fullscreen" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" ToolTip="Во весь экран (F)"/>
+                <Button x:Name="Mini" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M5 5H19Q21 5 21 7V17Q21 19 19 19H5Q3 19 3 17V7Q3 5 5 5Z M12 12H19V17H12Z" ToolTip="Мини-плеер (I)"/>
+                <Button x:Name="Options" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M4 7h10M18 7h2M4 17h2M10 17h10 M14 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" ToolTip="Настройки плеера"/>
+                <Button x:Name="Captions" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M6 5H18Q21 5 21 8V16Q21 19 18 19H6Q3 19 3 16V8Q3 5 6 5Z M10 10a2.5 2.5 0 1 0 0 4M17 10a2.5 2.5 0 1 0 0 4" ToolTip="Субтитры (C)"/>
             </DockPanel>
         </Grid>
         <Grid x:Name="Compact" Visibility="Collapsed" Margin="{StaticResource MiniPadding}">

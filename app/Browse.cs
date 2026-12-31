@@ -70,14 +70,15 @@ public partial class AccountWindow
         else if (item.PlaylistId != "") Go(new("playlist", item.PlaylistId));
     }
 
-    private FrameworkElement Card(Video item)
+    private FrameworkElement Card(Video item, bool related = false)
     {
         if (knownTitles.Count < 200 && !knownTitles.Contains(item.Title)) knownTitles.Add(item.Title);
-        bool home = route.Kind == "home" || route.Library;
+        bool home = route.Kind == "home" || route.Library || related;
         var transform = new ScaleTransform();
         var card = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent, Focusable = true };
         var preview = new Grid { RenderTransform = transform, RenderTransformOrigin = new Point(.5, .5) };
         var thumb = Block("Surface");
+        if (related) thumb.CornerRadius = new CornerRadius(8);
         preview.Children.Add(thumb);
         if (item.Duration != "")
         {
@@ -139,22 +140,43 @@ public partial class AccountWindow
         meta.Children.Add(channel);
         lines.Children.Add(meta);
         details.Children.Add(lines);
+        if (related)
+        {
+            card.Orientation = Orientation.Horizontal;
+            preview.Width = 150;
+            preview.VerticalAlignment = VerticalAlignment.Top;
+            details.Width = 200;
+            details.Margin = new Thickness(10,0,0,0);
+            details.Children.Remove(avatar);
+            title.FontSize = 14;
+            title.LineHeight = 20;
+            title.Height = double.NaN;
+            title.MaxHeight = 40;
+            lines.Children.Remove(meta);
+            meta.Children.Clear();
+            suffix.Text = Video.Join(ShortViews(item.Views), ShortDate(item.Date));
+            suffix.Margin = new Thickness(0,2,0,0);
+            lines.Children.Add(channel);
+            lines.Children.Add(suffix);
+        }
         card.Children.Add(details);
         var token = scope.Token;
         card.Loaded += (_, _) =>
         {
-            Pictures.Fill(thumb, item.Thumbnail, 560, token);
-            Pictures.Fill(avatar, item.Avatar, 64, token);
+            Pictures.Fill(thumb, item.Thumbnail, related ? 300 : 560, token);
+            if (!related) Pictures.Fill(avatar, item.Avatar, 64, token);
         };
         void SizeCard()
         {
-            card.Width = CardWidth;
-            preview.Height = CardWidth * D("ThumbRatio");
-            bar.Width = CardWidth * progress / 100;
-            if (home && progress > 0) bar.Width = Math.Min(CardWidth, Math.Max(6, bar.Width));
-            preview.Clip = new RectangleGeometry(new Rect(0, 0, CardWidth, preview.Height), 12, 12);
+            card.Width = related ? 360 : CardWidth;
+            double width = related ? 150 : CardWidth;
+            double radius = related ? 8 : 12;
+            preview.Height = width * D("ThumbRatio");
+            bar.Width = width * progress / 100;
+            if (home && progress > 0) bar.Width = Math.Min(width, Math.Max(6, bar.Width));
+            preview.Clip = new RectangleGeometry(new Rect(0, 0, width, preview.Height), radius, radius);
         }
-        if (route.Kind == "home") SizeCard();
+        if (route.Kind == "home" || related) SizeCard();
         else Responsive(SizeCard);
         void Zoom(bool hover)
         {

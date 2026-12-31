@@ -178,6 +178,10 @@
                         </StackPanel>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="play">
+                            <Setter TargetName="Outline" Property="Fill" Value="{Binding Foreground,RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <Setter TargetName="Outline" Property="StrokeThickness" Value="0"/>
+                        </Trigger>
                         <Trigger Property="Height" Value="30">
                             <Setter TargetName="Pill" Property="CornerRadius" Value="8"/>
                             <Setter TargetName="Hover" Property="CornerRadius" Value="8"/>
