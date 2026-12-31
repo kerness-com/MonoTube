@@ -9,11 +9,10 @@
  </WindowChrome.WindowChrome>
  <Grid x:Name="Root" Background="{DynamicResource Bg}">
   <Grid x:Name="SignIn">
-   <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="{StaticResource FormWidth}">
-    <Path Fill="{DynamicResource Primary}" Stretch="Uniform" Data="{StaticResource Icon.brand}" Width="{StaticResource LogoSize}" Height="{StaticResource LogoSize}" HorizontalAlignment="Center"/>
-    <TextBlock HorizontalAlignment="Center" Style="{StaticResource H1}" Margin="{StaticResource Top24}" Text="MonoTube"/>
-    <TextBlock HorizontalAlignment="Center" Style="{StaticResource Body}" Foreground="{DynamicResource TextSecondary}" Margin="{StaticResource Top8}" Text="Войдите в аккаунт YouTube"/>
-    <Button x:Name="Login" Content="Войти" Margin="{StaticResource Top32}" Style="{StaticResource PrimaryButton}" Click="SignInClick"/>
+   <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,260,0,0" Width="360">
+    <TextBlock HorizontalAlignment="Center" Style="{StaticResource H2}" FontWeight="Bold" Text="MonoTube"/>
+    <TextBlock HorizontalAlignment="Center" Style="{StaticResource Caption}" Foreground="{DynamicResource TextSecondary}" Margin="0,8,0,32" Text="Войдите в аккаунт YouTube"/>
+    <Button x:Name="Login" Content="Войти" FontSize="14" FontWeight="SemiBold" Style="{StaticResource PrimaryButton}" Click="SignInClick"/>
    </StackPanel>
   </Grid>
   <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden" PanningMode="VerticalOnly" ScrollChanged="Scrolled" Visibility="Collapsed">
