@@ -78,13 +78,13 @@ public partial class AccountWindow : Window
     private Panel? results;
     private readonly HashSet<string> displayed = [];
     private readonly List<Action> resize = [];
-    private double Edge => route.Kind == "home" ? 48 : ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
+    private double Edge => route.Kind == "home" || route.Library ? 48 : ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
     private double CardWidth
     {
         get
         {
             double available = ActualWidth - 2 * Edge + 16;
-            double columns = route.Kind == "home" ? HomeColumns : Math.Max(1, Math.Floor(available / 296));
+            double columns = route.Kind == "home" || route.Library ? HomeColumns : Math.Max(1, Math.Floor(available / 296));
             return Math.Max(1, Math.Floor(available / columns) - 16);
         }
     }
@@ -379,7 +379,7 @@ public partial class AccountWindow : Window
     private StackPanel Body()
     {
         var body = new StackPanel();
-        Responsive(() => body.Margin = new Thickness(Edge, S(24), Edge, S(48)));
+        Responsive(() => body.Margin = new Thickness(Edge, route.Library ? 8 : 24, Edge, 48));
         Page.Children.Add(body);
         return body;
     }
@@ -428,13 +428,18 @@ public partial class AccountWindow : Window
         else if (next.Library && next.Kind != "playlist")
         {
             var tabs = Line();
-            tabs.Margin = Gap(bottom: 32);
+            tabs.Margin = Gap(bottom: 24);
             foreach (string kind in new[] { "history", "liked", "playlists", "later" })
             {
                 var tab = new Route(kind);
-                tabs.Children.Add(ButtonFor(tab.Title, () => Go(tab), next.Kind == kind ? "PrimaryButton" : "GhostButton"));
+                var button = ButtonFor(tab.Title, () => Go(tab), next.Kind == kind ? "ActiveChip" : "HomeChip");
+                button.Margin = Gap(right: 8);
+                tabs.Children.Add(button);
             }
             body.Children.Add(tabs);
+            var heading = Label(next.Title, "H2");
+            heading.Margin = Gap(bottom: 16);
+            body.Children.Add(heading);
         }
         else
         {

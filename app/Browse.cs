@@ -73,7 +73,7 @@ public partial class AccountWindow
     private FrameworkElement Card(Video item)
     {
         if (knownTitles.Count < 200 && !knownTitles.Contains(item.Title)) knownTitles.Add(item.Title);
-        bool home = route.Kind == "home";
+        bool home = route.Kind == "home" || route.Library;
         var transform = new ScaleTransform();
         var card = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent, Focusable = true };
         var preview = new Grid { RenderTransform = transform, RenderTransformOrigin = new Point(.5, .5) };
@@ -154,7 +154,7 @@ public partial class AccountWindow
             if (home && progress > 0) bar.Width = Math.Min(CardWidth, Math.Max(6, bar.Width));
             preview.Clip = new RectangleGeometry(new Rect(0, 0, CardWidth, preview.Height), 12, 12);
         }
-        if (home) SizeCard();
+        if (route.Kind == "home") SizeCard();
         else Responsive(SizeCard);
         void Zoom(bool hover)
         {

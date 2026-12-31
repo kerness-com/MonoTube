@@ -97,7 +97,7 @@ public partial class AccountWindow
         foreach (var video in Selected(loadedVideos.Where(v => Allowed(v) && !excluded.Contains(v.Id))))
         {
             var card = Card(video);
-            card.Margin = Gap(right: 16, bottom: route.Kind == "home" ? 32 : 24);
+            card.Margin = Gap(right: 16, bottom: route.Kind == "home" || route.Library ? 32 : 24);
             results.Children.Add(card);
         }
         if (results.Children.Count == 0 && loadedVideos.Count != 0)
