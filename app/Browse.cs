@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -8,7 +9,35 @@ namespace MonoTube;
 
 public partial class AccountWindow
 {
-    private WrapPanel? resumeGrid;
+    // Round column boundaries, not widths. Remainder pixels belong to cards
+    // rather than the fixed 8/16 DIP margins between them.
+    private sealed class FeedGrid : UniformGrid
+    {
+        protected override Size ArrangeOverride(Size size)
+        {
+            if (Columns < 1 || Children.Count == 0) return size;
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double EdgeAt(int column) => Math.Round(size.Width * dpi * column / Columns) / dpi;
+            int rows = (Children.Count + Columns - 1) / Columns;
+            double height = size.Height / rows;
+            for (int i = 0; i < Children.Count; i++)
+            {
+                int col = i % Columns;
+                double left = EdgeAt(col);
+                Children[i].Arrange(new Rect(left, i / Columns * height, EdgeAt(col + 1) - left, height));
+            }
+            return size;
+        }
+    }
+
+    private UniformGrid? resumeGrid;
+
+    private UniformGrid HomeGrid()
+    {
+        var grid = new FeedGrid { Margin = Gap(right: -16) };
+        Responsive(() => grid.Columns = HomeColumns);
+        return grid;
+    }
     private Video[] resumeItems = [];
     private Video[]? pendingResume;
 
@@ -25,11 +54,11 @@ public partial class AccountWindow
         }
         var resume = new StackPanel { Visibility = Visibility.Collapsed, Margin = Gap(bottom: 8) };
         resume.Children.Add(Heading("Продолжить просмотр"));
-        resumeGrid = new WrapPanel { Margin = Gap(right: -16) };
+        resumeGrid = HomeGrid();
         resume.Children.Add(resumeGrid);
         body.Children.Add(resume);
         body.Children.Add(Heading("Для вас"));
-        results = new WrapPanel { Margin = Gap(right: -16) };
+        results = HomeGrid();
         body.Children.Add(results);
         Append(data);
         var candidates = new List<Video>();
@@ -123,12 +152,12 @@ public partial class AccountWindow
         card.MouseLeave += (_, _) => Press(false);
         card.Unloaded += (_, _) => Press(false);
         card.Children.Add(preview);
-        var details = new DockPanel { Margin = Gap(top: 12), Height = double.NaN };
+        var details = new DockPanel { Margin = Gap(top: 16) };
         var avatar = Block("Surface", D("AvatarSize"), D("AvatarSize"), true);
         if (item.Id != "")
         {
             avatar.VerticalAlignment = VerticalAlignment.Top;
-            avatar.Margin = Gap(right: 12);
+            avatar.Margin = Gap(right: 8);
             details.Children.Add(avatar);
         }
         var lines = new StackPanel();
@@ -213,16 +242,20 @@ public partial class AccountWindow
         };
         void SizeCard()
         {
-            card.Width = related ? 360 : CardWidth;
+            card.Width = related ? 360 : route.Kind == "home" ? double.NaN : CardWidth;
             double width = related ? 150 : CardWidth;
-            double radius = related ? 8 : 12;
             double scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
             preview.Height = Math.Round(width * D("ThumbRatio") * scale) / scale;
             if (!related) card.Height = preview.Height + details.Margin.Top + D("CardMetaHeight") + title.Margin.Bottom;
             bar.Width = width * progress / 100;
             if (home && progress > 0) bar.Width = Math.Min(width, Math.Max(6, bar.Width));
-            preview.Clip = new RectangleGeometry(new Rect(0, 0, width, preview.Height), radius, radius);
         }
+        preview.SizeChanged += (_, _) =>
+        {
+            double radius = related ? 8 : 12;
+            preview.Clip = new RectangleGeometry(new Rect(preview.RenderSize), radius, radius);
+            if (progress > 0) bar.Width = Math.Min(preview.ActualWidth, Math.Max(home ? 6 : 0, preview.ActualWidth * progress / 100));
+        };
         if (transient || related) SizeCard();
         else Responsive(SizeCard);
         void Highlight(bool hover)

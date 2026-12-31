@@ -47,7 +47,14 @@ public partial class AccountWindow
     private void Filters(Panel body)
     {
         bool home = route.Kind == "home";
-        var chips = new WrapPanel { Margin = Gap(bottom: 16) };
+        Panel chips;
+        if (home)
+        {
+            var row = new FeedGrid { Margin = Gap(right: -8, bottom: 16) };
+            Responsive(() => row.Columns = ActualWidth >= 1360 ? 7 : 4);
+            chips = row;
+        }
+        else chips = new WrapPanel { Margin = Gap(bottom: 16) };
         string[] labels = ["Все", "Недавно загруженные", "Сегодня", "За неделю", "Популярные", "Непросмотренные", "Короткие", "Длинные"];
         string StyleFor(int i) => home ? i == filter ? "ActiveChip" : "HomeChip" : i == filter ? "PrimaryButton" : "SecondaryButton";
         foreach (var index in Enumerable.Range(0, labels.Length))
@@ -61,7 +68,7 @@ public partial class AccountWindow
             }, StyleFor(index));
             chip.Tag = index;
             if (!home) chip.Padding = Gap(12,0,12);
-            chip.Height = 34;
+            chip.Height = 40;
             chip.FontSize = 14;
             chip.Margin = Gap(right: 8, bottom: 8);
             chips.Children.Add(chip);
