@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>MonoTube макет</title>
+<style>
+:root{--bg:#0b0c10;--s1:#14161c;--s2:#1c1f27;--hv:#252935;--ln:rgba(255,255,255,.08);--tx:#f5f6f8;--t2:#a9adb8;--ac:#f5f6f8;--on:#0b0c10}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font:14px/20px "Segoe UI Variable","Segoe UI",system-ui,sans-serif;width:100%;min-width:1100px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+header{height:72px;display:grid;grid-template-columns:1fr 560px 1fr;align-items:center;gap:24px;padding:0 48px;position:sticky;top:0;background:var(--bg);z-index:5}
+.l,.r,.logo,nav{display:flex;align-items:center}.r{justify-content:flex-end;gap:8px}
+.logo{font-size:16px;font-weight:600;margin-right:32px;cursor:pointer}
+nav{gap:4px}nav button{height:40px;padding:0 14px;border-radius:20px;display:flex;gap:8px;align-items:center;color:var(--t2);transition:.15s}
+nav button:hover{background:var(--s2);color:var(--tx)}nav button.on{background:var(--ac);color:var(--on);font-weight:600}
+.search{height:44px;border-radius:22px;background:var(--s1);border:1px solid var(--ln);display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:var(--t2)}
+.ib{width:40px;height:40px;border-radius:20px;display:grid;place-items:center}.ib:hover{background:var(--s2)}
+.av{width:36px;height:36px;border-radius:50%;flex:none;background:var(--c,#384766);display:grid;place-items:center;font-weight:600}
+main{display:none;padding:8px 48px 48px}main.on{display:block;animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.chips{display:flex;gap:8px;margin-bottom:24px}.chip{height:34px;padding:0 14px;border-radius:17px;background:var(--s2)}.chip.on{background:var(--ac);color:var(--on);font-weight:600}
+h2{font-size:24px;line-height:32px;font-weight:600;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:32px 16px}
+.th{aspect-ratio:16/9;border-radius:12px;position:relative;overflow:hidden;background:radial-gradient(circle at 72% 30%,var(--b),transparent 55%),linear-gradient(135deg,var(--a),#10121a);transition:.15s}
+.th b{position:absolute;left:16px;bottom:14px;font-size:22px;line-height:24px;max-width:70%}
+.th i{position:absolute;right:8px;bottom:8px;font-style:normal;font-size:13px;background:rgba(0,0,0,.8);border-radius:6px;padding:0 6px}
+.th u{position:absolute;left:0;bottom:0;height:3px;background:var(--ac)}
+.q{position:absolute;right:8px;top:8px;display:flex;gap:6px;opacity:0;transition:.12s}.q span{width:30px;height:30px;border-radius:8px;background:rgba(0,0,0,.78);display:grid;place-items:center}.q svg{width:17px;height:17px}
+.card:hover .th{transform:scale(1.03);box-shadow:0 14px 36px color-mix(in srgb,var(--a) 45%,transparent)}.card:hover .q{opacity:1}
+.meta{display:flex;gap:12px;margin-top:12px}.meta>div:last-child{min-width:0}
+.t{font-size:16px;line-height:24px;min-height:48px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.s{font-size:13px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.watch{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px}
+.player{aspect-ratio:16/9;border-radius:12px;position:relative;background:radial-gradient(circle at 60% 35%,#2f6f8f,transparent 55%),linear-gradient(160deg,#27395c,#07080c);box-shadow:0 0 80px rgba(47,111,143,.28)}
+.ctl{position:absolute;inset:auto 0 0 0;padding:48px 16px 8px;background:linear-gradient(transparent,rgba(0,0,0,.85));border-radius:0 0 12px 12px}
+.line{height:4px;border-radius:2px;background:rgba(255,255,255,.25);position:relative}.line span{position:absolute;height:100%;border-radius:2px}
+.row{display:flex;align-items:center;gap:8px}.ctl .row{margin-top:8px}.ctl .time{margin-left:4px;font-variant-numeric:tabular-nums}.sp{flex:1}
+h1{font-size:24px;line-height:32px;margin:20px 0 12px}
+.btn{height:36px;border-radius:18px;background:var(--s2);padding:0 14px;display:flex;align-items:center;gap:8px;white-space:nowrap}.btn:hover{background:var(--hv)}
+.btn.ac{background:var(--ac);color:var(--on);font-weight:600;margin-left:12px}.acts{flex-wrap:wrap}
+.panel{background:var(--s1);border-radius:12px;padding:16px;margin-top:16px}
+.com{display:flex;gap:12px;margin-top:24px;max-width:820px}.com b{font-size:13px}.com small{color:var(--t2);margin-left:8px}.com .row{gap:6px;color:var(--t2);font-size:13px;margin-top:6px}.com .row svg{width:16px;height:16px}.com em{font-style:normal;color:var(--ac);margin-left:14px}
+.rel{display:grid;grid-template-columns:150px 1fr;gap:10px;margin-bottom:12px}.rel .th{border-radius:8px}.rel .t{font-size:14px;line-height:20px;min-height:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.stats .panel{margin:0}.big{font-size:24px;line-height:32px;font-weight:600;color:var(--ac)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.two .panel{margin:0}
+.bar{display:grid;grid-template-columns:150px 1fr 40px;gap:12px;align-items:center;height:36px}.bar span{height:8px;border-radius:4px;background:var(--ac)}
+.set{display:grid;grid-template-columns:220px minmax(0,640px);gap:32px;justify-content:center}.set aside button{display:block;width:100%;text-align:left;height:40px;padding:0 14px;border-radius:10px;color:var(--t2)}.set aside .on{background:var(--s2);color:var(--tx)}
+.opt{min-height:56px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ln)}.opt:first-of-type{border:0}.opt small{display:block;color:var(--t2)}
+.sw{width:40px;height:22px;border-radius:11px;background:var(--ac);position:relative}.sw:after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--on);right:3px;top:3px}
+
+.login{width:360px;margin:180px auto;text-align:center}.login b{font-size:24px;line-height:32px}.login p{color:var(--t2);margin:8px 0 32px}.login button{width:100%;height:40px;border-radius:8px;background:var(--ac);color:var(--on);font-weight:600}
+body:has(#login.on) header .search,body:has(#login.on) header nav,body:has(#login.on) header .av,body:has(#login.on) header [data-go]{visibility:hidden}
+#menu{display:none;position:fixed;width:264px;padding:8px;background:var(--s2);border:1px solid var(--ln);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.5);z-index:9}#menu button{display:block;width:100%;height:36px;text-align:left;padding:0 12px;border-radius:8px}#menu button:hover{background:var(--hv)}
+.chip,nav button,.search,.ib,.btn,.btn.ac{border-radius:8px}.sw{border-radius:6px}.sw:after{border-radius:4px}.sw{cursor:pointer}.sw.off{background:var(--hv)}.sw.off:after{right:21px;background:var(--t2)}
+header{transform:translateZ(0)}html{scrollbar-gutter:stable}
+.btn,.ib,.chip,.q span{transition:background .12s,transform .1s}button:active,.q span:active{transform:scale(.96)}.btn.done,.q span.done{background:var(--tx);color:var(--on)}.btn.done svg{fill:currentColor}
+.watch.theater{grid-template-columns:1fr}.watch.theater #rel{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:0 16px}.watch.theater .player{aspect-ratio:auto;height:calc(100vh - 160px)}
+.spin{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}.player.ready .spin{display:none}
+#pop{display:none;position:absolute;right:16px;bottom:64px;width:280px;padding:8px;border-radius:12px;background:rgba(20,22,28,.97);z-index:3}#pop.on{display:block;animation:in .14s}#pop div{display:flex;justify-content:space-between;padding:8px 12px;border-radius:8px;cursor:pointer}#pop div:hover{background:var(--hv)}#pop b{font-weight:400;color:var(--t2)}
+.write{display:flex;gap:12px;align-items:center;max-width:820px}.write input,.com input{flex:1;height:40px;background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:0 12px;color:var(--tx);font:inherit}.com input{display:block;width:420px;margin-top:8px}.com .reply{margin-top:12px}.com .row button{margin-left:8px}
+.sec{display:none;margin:0!important}.sec.on{display:block;animation:in .14s}.key{min-width:48px;justify-content:center}
+.card .t:hover{display:block;overflow:visible}
+#toast{position:fixed;left:24px;bottom:24px;padding:10px 16px;border-radius:8px;background:var(--tx);color:var(--on);opacity:0;transform:translateY(8px);transition:.16s;pointer-events:none;z-index:10}#toast.on{opacity:1;transform:none}
+
+/* motion */
+.card,.rel{animation:rise .36s cubic-bezier(.2,.8,.2,1) backwards}@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+.th{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s}
+button{position:relative;transition:background .16s,color .16s,transform .12s,box-shadow .16s!important}button:active{transform:scale(.94)}
+.pressed{box-shadow:0 0 0 2px var(--tx)!important}
+.card.pressed,.rel.pressed{box-shadow:none!important}.card.pressed .th,.rel.pressed .th{box-shadow:0 0 0 2px var(--tx);transform:scale(.98)}
+.done svg{animation:pop .36s cubic-bezier(.2,1.8,.4,1)}@keyframes pop{from{transform:scale(.4)}}
+.sw,.sw:after{transition:all .2s cubic-bezier(.2,.8,.2,1)}
+#menu{animation:grow .16s ease-out}@keyframes grow{from{opacity:0;transform:scale(.94)}}
+.line{transition:height .14s}.ctl:hover .line{height:6px}
+/* ambient */
+body{transition:background-color .8s}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;box-shadow:inset 0 0 180px 24px var(--amb,#2f6f8f);z-index:4}
+body.amb:before{opacity:.45}body.amb .player{box-shadow:0 0 140px 24px color-mix(in srgb,var(--amb,#2f6f8f) 55%,transparent)}
+.player{transition:box-shadow .8s,background .8s}#amb.done{background:var(--tx);color:var(--on)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ambient: the theme itself follows the frame */
+body.amb{--bg:color-mix(in srgb,var(--amb) 22%,#08090c);--s1:color-mix(in srgb,var(--amb) 26%,#111318);--s2:color-mix(in srgb,var(--amb) 34%,#181b22);--hv:color-mix(in srgb,var(--amb) 42%,#20242d)}
+body.amb:before{display:none}body.amb header{background:var(--bg)}header,main,.panel,.btn,.search,.chip{transition:background-color 1s}
+body.amb .player{box-shadow:0 0 120px 30px color-mix(in srgb,var(--amb) 45%,transparent)}
+/* Claude theme */
+body.claude{--bg:#faf9f5;--s1:#f0eee6;--s2:#e8e6dc;--hv:#dedbcf;--ln:#dedbcf;--tx:#141413;--t2:#6b6a63;--ac:#d97757;--on:#fff}
+body.claude h1,body.claude h2,body.claude .logo{font-family:"Tiempos Text",Georgia,serif;font-weight:500}
+body.claude .player,body.claude .th{color:#fff}
+</style></head><body>
+<svg style="display:none">
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></symbol>
+<symbol id="subs" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M6 4h12M10 11l5 3-5 3z"/></symbol>
+<symbol id="lib" viewBox="0 0 24 24"><path d="M5 4v16M10 4v16M14 5l5 15"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+<symbol id="queue" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h10M18 13v8M14 17h8"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M5 5v5h5M5.5 10A7 7 0 1 1 5 14"/></symbol>
+<symbol id="fwd" viewBox="0 0 24 24"><path d="M19 5v5h-5M18.500 10a7 7 0 1 0 .5 4"/></symbol>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></symbol>
+<symbol id="cc" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10a2.500 2.500 0 1 0 0 4M17 10a2.500 2.500 0 1 0 0 4"/></symbol>
+<symbol id="mini" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" fill="currentColor"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+<symbol id="like" viewBox="0 0 24 24"><path d="M7 10v10H4V10zM7 10l4-7c2 0 3 1 2 4l-.5 2H19a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7"/></symbol>
+<symbol id="min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+<header>
+<div class="l"><div class="logo" data-go="home">MonoTube</div>
+<nav><button class="on" data-go="home"><svg><use href="#home"/></svg>Главная</button><button data-go="home"><svg><use href="#subs"/></svg>Подписки</button><button data-go="library"><svg><use href="#lib"/></svg>Библиотека</button></nav></div>
+<div class="search">Поиск<svg><use href="#find"/></svg></div>
+<div class="r"><button class="ib" data-go="settings"><svg><use href="#gear"/></svg></button><button class="av" data-go="profile">K</button><button class="ib"><svg><use href="#min"/></svg></button><button class="ib"><svg><use href="#max"/></svg></button><button class="ib"><svg><use href="#x"/></svg></button></div>
+</header>
+<main id="home" class="on"><div class="chips"><button class="chip on">Все</button><button class="chip">Недавно загруженные</button><button class="chip">Сегодня</button><button class="chip">За неделю</button><button class="chip">Непросмотренные</button><button class="chip">Короткие</button><button class="chip">Длинные</button></div>
+<h2>Продолжить просмотр</h2><div class="grid" id="g1" style="margin-bottom:40px"></div><h2>Для вас</h2><div class="grid" id="g2"></div></main>
+<main id="watch"><div class="watch"><div>
+<div class="player"><div class="spin"></div><div id="pop"><div><span>Качество</span><b>1080p</b></div><div><span>Скорость</span><b>1×</b></div><div><span>Звук</span><b>Русский (дубляж)</b></div><div><span>Субтитры</span><b>Русские</b></div></div><div class="ctl"><div class="line"><span style="width:55%;background:rgba(255,255,255,.3)"></span><span style="width:34%;background:var(--ac)"></span><span style="left:62%;width:7%;background:#f2b04b"></span></div>
+<div class="row"><button class="ib"><svg><use href="#play"/></svg></button><button class="ib"><svg><use href="#vol"/></svg></button><span class="time">18:24 / 54:22</span><span class="sp"></span><button class="ib"><svg><use href="#cc"/></svg></button><button class="ib" id="amb" aria-label="Ambient light"><svg><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1 1M17 17l1 1M6 18l1-1M17 7l1-1"/></svg></button><button class="ib" id="opts"><svg><use href="#gear"/></svg></button><button class="ib"><svg><use href="#mini"/></svg></button><button class="ib" id="theater" aria-label="Широкий режим"><svg><rect x="3" y="7" width="18" height="10" rx="2"/></svg></button><button class="ib"><svg><use href="#full"/></svg></button></div></div></div>
+<h1 id="title">Ночь на заброшенной станции в горах</h1>
+<div class="row acts"><span class="av">С</span><div><b>Север</b><div class="s">1,2 млн подписчиков</div></div><button class="btn ac">Подписаться</button><span class="sp"></span><button class="btn"><svg><use href="#like"/></svg>48 тыс.</button><button class="btn"><svg style="transform:rotate(180deg)"><use href="#like"/></svg>≈ 610</button><button class="btn"><svg><use href="#clock"/></svg>Позже</button><button class="btn"><svg><use href="#mini"/></svg>Мини-плеер</button></div>
+<div class="panel"><b>312 тыс. просмотров · 2 дня назад</b><br>Идём пешком к старой метеостанции и остаёмся там до утра. <span style="color:var(--ac)">Ещё</span></div>
+<h2 style="margin-top:32px">Комментарии · 1 204</h2><div class="write"><span class="av">K</span><input placeholder="Написать комментарий"><button class="btn" id="send">Отправить</button></div><div id="coms"></div></div><div id="rel"></div></div></main>
+<main id="library"><div class="chips"><button class="chip on">История</button><button class="chip">Скачанные</button><button class="chip">Понравившиеся</button><button class="chip">Плейлисты</button><button class="chip">Смотреть позже</button></div><h2>История</h2><div class="grid" id="g3"></div></main>
+<main id="login"><div class="login"><b>MonoTube</b><p>Войдите в аккаунт YouTube</p><button data-go="home">Войти</button></div></main>
+<div id="menu"><button>Добавить в очередь</button><button>Смотреть позже</button><button>Добавить в плейлист</button><button>Скачать</button><button>Копировать ссылку</button><button>Мини-плеер</button><button>Не интересует</button><button>Не рекомендовать канал</button><button>Пожаловаться</button></div>
+<main id="profile"><h2>Мой профиль <span class="s">с момента установки</span></h2><div class="stats"><div class="panel"><div class="big">42 ч</div>всего просмотрено</div><div class="panel"><div class="big">9 ч</div>за эту неделю</div><div class="panel"><div class="big">137</div>видео досмотрено</div></div>
+<div class="two"><div class="panel"><h2>Топ каналов</h2><div class="bar">Север<span></span>12 ч</div><div class="bar">Кадр<span style="width:70%"></span>8 ч</div><div class="bar">Сборка<span style="width:45%"></span>5 ч</div><div class="bar">Маршрут<span style="width:28%"></span>3 ч</div></div>
+<div class="panel"><h2>По дням</h2><div class="bar">Понедельник<span style="width:30%"></span>1 ч</div><div class="bar">Среда<span style="width:55%"></span>2 ч</div><div class="bar">Пятница<span style="width:65%"></span>2 ч</div><div class="bar">Воскресенье<span></span>4 ч</div></div></div></main>
+<main id="settings"><div class="set"><aside><button class="on" data-sec="0">Внешний вид</button><button data-sec="1">Воспроизведение</button><button data-sec="2">Спонсоры</button><button data-sec="3">Горячие клавиши</button><button data-sec="4">Аккаунт</button></aside><div>
+<div class="panel sec on"><h2>Внешний вид</h2><div class="opt"><div>Тема</div><button class="btn">Тёмная ▾</button></div><div class="opt"><div>Подсветка плеера</div><div class="sw"></div></div></div>
+<div class="panel sec"><h2>Воспроизведение</h2><div class="opt"><div>Качество</div><button class="btn">1080p ▾</button></div><div class="opt"><div>Скорость</div><button class="btn">1× ▾</button></div><div class="opt"><div>Продолжать с места остановки</div><div class="sw"></div></div></div>
+<div class="panel sec"><h2>Спонсоры</h2><div class="opt"><div>Пропускать автоматически<small>SponsorBlock, затем анализ субтитров</small></div><div class="sw"></div></div><div class="opt"><div>Ключ Gemini</div><button class="btn">Изменить</button></div></div>
+<div class="panel sec"><h2>Горячие клавиши</h2><div class="opt"><div>Пауза<small>Нажмите на клавишу справа, затем новую</small></div><button class="btn key">K</button></div><div class="opt"><div>Полный экран</div><button class="btn key">F</button></div><div class="opt"><div>Широкий режим</div><button class="btn key">T</button></div><div class="opt"><div>Мини-плеер</div><button class="btn key">I</button></div></div>
+<div class="panel sec"><h2>Аккаунт</h2><div class="opt"><div>YouTube</div><button class="btn">Выйти</button></div></div></div></div></main>
+<div id="toast"></div>
+<script>
+const V=[["Ночь на заброшенной станции в горах","Север","312 тыс. · 2 дн.","54:22","#27395c","#2f8f8a","СТАНЦИЯ"],["Собрал компьютер из деталей с барахолки","Сборка","88 тыс. · 5 ч","21:06","#4a2b4f","#c0663f","10 $"],["Как снимают ночные города","Кадр","1,4 млн · 1 мес.","18:39","#1d3a6e","#d69a3c","НОЧЬ"],["Неделя пешком по побережью","Маршрут","54 тыс. · 1 дн.","39:50","#1f4d46","#7db36a","150 км"],["Разбираем старый игровой автомат","Сборка","203 тыс. · 3 дн.","27:14","#5a2630","#d0485a","АРКАДА"],["Почему в кино такой звук","Кадр","640 тыс. · 2 нед.","14:02","#2c2f55","#6f7bd9","ЗВУК"],["Зимняя рыбалка без палатки","Север","41 тыс. · 6 ч","33:47","#23485f","#8fc4d9","−25°"],["Карта, нарисованная за год","Маршрут","97 тыс. · 4 дн.","12:30","#4d3b22","#c9a35a","КАРТА"]];
+const C={"Север":"#2d6e7a","Сборка":"#8a4b6b","Кадр":"#4656a8","Маршрут":"#4f7a45"};
+const th=(v,p)=>`<div class="th" style="--a:${v[4]};--b:${v[5]}"><b>${v[6]}</b><i>${v[3]}</i>${p?`<u style="width:${p}%"></u>`:""}<div class="q"><span><svg><use href="#clock"/></svg></span><span><svg><use href="#queue"/></svg></span></div></div>`;
+const card=(v,p)=>`<div class="card" data-go="watch">${th(v,p)}<div class="meta"><span class="av" style="--c:${C[v[1]]}">${v[1][0]}</span><div><div class="t">${v[0]}</div><div class="s">${v[1]} · ${v[2]}</div></div></div></div>`;
+g1.innerHTML=V.slice(0,4).map((v,i)=>card(v,[34,70,12,55][i])).join("");g2.innerHTML=V.slice(4).concat(V.slice(0,4)).map(v=>card(v)).join("");
+rel.innerHTML=V.slice(1,7).map(v=>`<div class="rel" data-go="watch">${th(v)}<div><div class="t">${v[0]}</div><div class="s">${v[1]}</div><div class="s">${v[2]}</div></div></div>`).join("");
+coms.innerHTML=[["Марина","Момент с рассветом на 41:10 лучший за весь выпуск.","214","3"],["Игорь","Звук ветра записан так, что самому холодно стало.","96","1"],["Дэн","Жду вторую часть.","12","0"]].map(c=>`<div class="com"><span class="av">${c[0][0]}</span><div><b>${c[0]}</b><small>2 дня назад</small><div>${c[1]}</div><div class="row"><svg><use href="#like"/></svg>${c[2]}<button class="answer">Ответить</button>${+c[3]?`<em style="cursor:pointer">Ответы: ${c[3]}</em>`:""}</div></div></div>`).join("");
+g3.innerHTML=V.map((v,i)=>card(v,20+i*9)).join("");
+document.addEventListener("contextmenu",e=>{if(!e.target.closest(".card,.rel"))return;e.preventDefault();menu.style.display="block";menu.style.left=Math.min(e.clientX,innerWidth-272)+"px";menu.style.top=Math.min(e.clientY,innerHeight-menu.offsetHeight-8)+"px"});
+addEventListener("click",()=>menu.style.display="none");addEventListener("scroll",()=>menu.style.display="none");
+let tm;function say(t){toast.textContent=t;toast.classList.add("on");clearTimeout(tm);tm=setTimeout(()=>toast.classList.remove("on"),1600)}
+document.addEventListener("click",e=>{const $=q=>e.target.closest(q);let x;
+if(x=$(".q span")){e.stopImmediatePropagation();x.classList.toggle("done");say(x.classList.contains("done")?"Добавлено":"Убрано");return}
+if($("#theater")){document.querySelector(".watch").classList.toggle("theater")}
+if($("#opts"))pop.classList.toggle("on");
+if(x=$(".sw"))x.classList.toggle("off");
+if(x=$("[data-sec]")){document.querySelectorAll("[data-sec]").forEach(b=>b.classList.toggle("on",b===x));document.querySelectorAll(".sec").forEach((p,i)=>p.classList.toggle("on",i==x.dataset.sec))}
+if($(".key")){const k0=$(".key");k0.textContent="Нажмите…";addEventListener("keydown",k=>{k.preventDefault();k0.textContent=k.key.toUpperCase();say("Клавиша сохранена")},{once:true})}
+if((x=$(".acts .btn"))){const on=x.classList.toggle("done");if(x.classList.contains("ac"))x.textContent=on?"Вы подписаны":"Подписаться";say(on?"Готово":"Отменено")}
+if($("#send"))say("Комментарий отправлен");
+if(x=$("em")){const c=x.closest(".com>div");const r=c.querySelector(".reply");r?r.remove():c.insertAdjacentHTML("beforeend",'<div class="reply"><b>Север</b><small>1 день назад</small><div>Спасибо, вторая часть уже монтируется.</div></div>')}
+if(x=$(".answer")){const c=x.closest(".com>div");if(!c.querySelector("input"))c.insertAdjacentHTML("beforeend",'<input placeholder="Ваш ответ">')}
+},true);
+setTimeout(()=>document.querySelector(".player").classList.add("ready"),1200);
+function go(id){document.querySelectorAll("main").forEach(m=>m.classList.toggle("on",m.id===id));document.querySelectorAll("nav button").forEach((b,i)=>b.classList.toggle("on",(id==="home"&&i===0)||(id==="library"&&i===2)));scrollTo(0,0)}
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)go(g.dataset.go);const c=e.target.closest(".chip");if(c){document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===c))}});
+if(location.hash){go(location.hash.slice(1));addEventListener("load",()=>setTimeout(()=>scrollTo(0,0),50))}
+
+document.querySelectorAll(".card,.rel").forEach((c,i)=>c.style.animationDelay=(i%8)*40+"ms");
+document.addEventListener("pointerdown",e=>{const t=e.target.closest("button,.card,.rel");document.querySelectorAll(".pressed").forEach(x=>x.classList.remove("pressed"));if(t)t.classList.add("pressed")},true);
+const AMB=["#2f8f8a","#c0663f","#d69a3c","#6f7bd9","#d0485a"];let ai=0;
+document.addEventListener("click",e=>{const b=e.target.closest("#amb");if(b){b.classList.toggle("done");document.body.classList.toggle("amb")}},true);
+setInterval(()=>{if(document.body.classList.contains("amb"))document.body.style.setProperty("--amb",AMB[ai++%AMB.length])},1500);
+
+document.addEventListener("click",e=>{const b=e.target.closest(".sec .btn");if(b&&b.textContent.includes("▾")&&b.parentNode.textContent.includes("Тема")){const c=document.body.classList.toggle("claude");b.textContent=c?"Claude ▾":"Тёмная ▾"}},true);
+if(location.search.includes("claude"))document.body.classList.add("claude");
+</script></body></html>
