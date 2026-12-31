@@ -10,7 +10,7 @@ internal sealed class Preferences
     private static readonly string FileName = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "MonoTube-v2", "preferences.json");
     public string Theme { get; set; } = "Dark";
-    public string Accent { get; set; } = "#F5F6F8";
+    public Dictionary<string, string> Keys { get; set; } = [];
     public double Speed { get; set; } = 1;
     public int Quality { get; set; }
     public bool ContinuePlayback { get; set; } = true;
@@ -27,7 +27,7 @@ internal sealed class Preferences
         try
         {
             var prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(FileName));
-            if (prefs?.Searches != null && prefs.Resume != null && prefs.Speed is >= .25 and <= 3) return prefs;
+            if (prefs?.Keys != null && prefs.Searches != null && prefs.Resume != null && prefs.Speed is >= .25 and <= 3) return prefs;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
         return new();

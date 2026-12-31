@@ -74,8 +74,8 @@
   <Border x:Name="Offline" Visibility="Collapsed" Background="{DynamicResource Surface}" VerticalAlignment="Top" Margin="{StaticResource HeaderInset}" Padding="{StaticResource Inset8}">
    <TextBlock Style="{StaticResource Body}" Text="Нет подключения к сети" HorizontalAlignment="Center"/>
   </Border>
-  <Border x:Name="Notice" Visibility="Collapsed" Background="{DynamicResource SurfaceHover}" CornerRadius="{StaticResource ButtonRadius}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{StaticResource Inset24}" Padding="{StaticResource NoticePadding}">
-   <TextBlock x:Name="Message" Style="{StaticResource Body}"/>
+  <Border x:Name="Notice" Visibility="Collapsed" IsHitTestVisible="False" Background="{DynamicResource Text}" CornerRadius="{StaticResource ButtonRadius}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="{StaticResource Inset24}" Padding="{StaticResource NoticePadding}">
+   <TextBlock x:Name="Message" Foreground="{DynamicResource Bg}" Style="{StaticResource Body}"/>
   </Border>
  </Grid>
 </Window>

@@ -70,7 +70,7 @@ public partial class AccountWindow : Window
 {
     private readonly Preferences prefs = Preferences.Load();
     private readonly Stack<Route> history = new();
-    private readonly DispatcherTimer noticeTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly DispatcherTimer noticeTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private CancellationTokenSource scope = new();
     private Route route = new("home");
     private bool compact, loggedIn, fetching;
@@ -92,7 +92,6 @@ public partial class AccountWindow : Window
     public AccountWindow()
     {
         Theme.Apply(prefs.Theme);
-        Theme.Accent(prefs.Accent);
         InitializeComponent();
         SourceInitialized += (_, _) => ((System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this)).AddHook(MaximizeBounds);
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
@@ -236,6 +235,10 @@ public partial class AccountWindow : Window
     {
         Message.Text = message;
         Notice.Visibility = Visibility.Visible;
+        Fade(Notice, 0, 1, "MenuDuration");
+        var slide = new TranslateTransform();
+        Notice.RenderTransform = slide;
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, Theme.Motion(160)));
         noticeTimer.Stop();
         noticeTimer.Start();
     }
@@ -243,17 +246,24 @@ public partial class AccountWindow : Window
     private void Shortcut(object sender, KeyEventArgs e)
     {
         if (!loggedIn) return;
+        if (captureKey != null)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) captureKey(e.Key);
+            return;
+        }
+        var key = MapShortcut(e.Key);
         if (sender == mini)
         {
-            e.Handled = player?.HandleKey(e.Key) == true;
+            e.Handled = player?.HandleKey(key) == true;
             return;
         }
         if (e.Key == Key.Escape && Query.IsVisible) HideQuery();
-        else if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) ShowQuery();
+        else if (key == Key.BrowserSearch) ShowQuery();
         else if (Keyboard.FocusedElement is TextBox or PasswordBox) return;
         else if (e.Key == Key.Escape && fullScreen) FullScreen();
         else if (e.Key == Key.Escape || (e.SystemKey == Key.Left && Keyboard.Modifiers == ModifierKeys.Alt)) Back();
-        else if (player == null || !player.HandleKey(e.Key)) return;
+        else if (player == null || !player.HandleKey(key)) return;
         e.Handled = true;
     }
 
@@ -317,6 +327,7 @@ public partial class AccountWindow : Window
         if (remember && next != route) history.Push(route);
         HideQuery();
         if (!restoring && (mini == null || next.Kind == "video")) StopPlayer();
+        captureKey = null;
         route = next;
         scope.Cancel();
         scope.Dispose();

@@ -126,6 +126,30 @@ public partial class AccountWindow
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.Margin = new Thickness(0, 0, 0, home ? 2 : 4);
         lines.Children.Add(title);
+        var expanded = new System.Windows.Controls.Primitives.Popup
+        {
+            PlacementTarget = title, Placement = System.Windows.Controls.Primitives.PlacementMode.Relative,
+            AllowsTransparency = true, IsHitTestVisible = false, VerticalOffset = -6, HorizontalOffset = -8
+        };
+        title.MouseEnter += (_, _) =>
+        {
+            var text = Label(item.Title);
+            text.FontSize = title.FontSize;
+            text.FontWeight = title.FontWeight;
+            text.LineHeight = title.LineHeight;
+            text.TextWrapping = TextWrapping.Wrap;
+            text.Width = title.ActualWidth;
+            text.Measure(new Size(text.Width, double.PositiveInfinity));
+            if (text.DesiredSize.Height <= title.MaxHeight) return;
+            var box = Block("Surface");
+            box.Padding = new Thickness(8,6,8,6);
+            box.Child = text;
+            expanded.Child = box;
+            expanded.IsOpen = true;
+            Fade(box, 0, 1, "MenuDuration");
+        };
+        title.MouseLeave += (_, _) => expanded.IsOpen = false;
+        title.Unloaded += (_, _) => expanded.IsOpen = false;
         var channel = Label(item.Channel, "Caption", "TextSecondary");
         if (item.ChannelId != "")
         {
@@ -165,6 +189,7 @@ public partial class AccountWindow
         var token = scope.Token;
         card.Loaded += (_, _) =>
         {
+            Fade(card, 0, 1, "MenuDuration");
             Pictures.Fill(thumb, item.Thumbnail, related ? 300 : 560, token);
             if (!related) Pictures.Fill(avatar, item.Avatar, 64, token);
         };
@@ -239,7 +264,24 @@ public partial class AccountWindow
         if (item.Id != "")
         {
             Option("Добавить в очередь", () => Enqueue(item), "text_bullet_list_add");
-            Option("Смотреть позже", () => SaveItem(item), "clock");
+            if (route.Kind == "later") laterIds.Add(item.Id);
+            var index = menu.Items.Count;
+            async void ChangeLater()
+            {
+                await ToggleLater(item);
+                PaintLater();
+            }
+            void PaintLater()
+            {
+                bool saved = laterIds.Contains(item.Id);
+                var quick = (Button)tools.Children[0];
+                quick.SetResourceReference(BackgroundProperty, saved ? "Text" : "TimeBg");
+                quick.SetResourceReference(ForegroundProperty, saved ? "Bg" : "White");
+                ((MenuItem)menu.Items[index]).Header = quick.ToolTip = saved ? "Убрать из «Смотреть позже»" : "Смотреть позже";
+            }
+            Option("Смотреть позже", ChangeLater, "clock");
+            PaintLater();
+            card.MouseEnter += (_, _) => PaintLater();
             Option("Добавить в плейлист", () => ChoosePlaylist(item, card));
             Option("Скачать", () => Download(item));
         }

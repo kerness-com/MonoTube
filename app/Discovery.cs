@@ -146,11 +146,35 @@ public partial class AccountWindow
         Notify($"В очереди видео — {queue.Count}");
     }
 
-    private async void SaveItem(Video item, string? playlist = null)
+    private readonly HashSet<string> laterIds = [];
+    private readonly HashSet<string> savingIds = [];
+    private async Task<bool> ToggleLater(Video video)
+    {
+        if (!savingIds.Add(video.Id)) return laterIds.Contains(video.Id);
+        bool remove = laterIds.Contains(video.Id);
+        try
+        {
+            await Catalog.Get(remove ? "removeLater" : "saveLater", video.Id, token: scope.Token);
+            if (remove) laterIds.Remove(video.Id);
+            else laterIds.Add(video.Id);
+            Notify(remove ? "Убрано из «Смотреть позже»" : "Добавлено в «Смотреть позже»");
+            if (remove && route.Kind == "later")
+            {
+                loadedVideos.RemoveAll(v => v.Id == video.Id);
+                ShowVideos();
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch { Notify("Не удалось изменить «Смотреть позже»"); }
+        finally { savingIds.Remove(video.Id); }
+        return laterIds.Contains(video.Id);
+    }
+
+    private async void SaveItem(Video item, string playlist)
     {
         try
         {
-            await Catalog.Request(new { kind = playlist == null ? "saveLater" : "playlistAdd", id = item.Id, playlist }, scope.Token);
+            await Catalog.Request(new { kind = "playlistAdd", id = item.Id, playlist }, scope.Token);
             Notify("Видео добавлено");
         }
         catch { Notify("Не удалось сохранить видео"); }

@@ -55,7 +55,7 @@
  <Thickness x:Key="Inset8">8</Thickness>
  <Thickness x:Key="Inset24">24</Thickness>
  <Thickness x:Key="HeaderInset">0,72,0,0</Thickness>
- <Thickness x:Key="NoticePadding">20,12</Thickness>
+ <Thickness x:Key="NoticePadding">16,10</Thickness>
  <Thickness x:Key="NavEnd">0,0,4,0</Thickness>
  <Thickness x:Key="NavigationLine">0,0,0,2</Thickness>
  <Thickness x:Key="Horizontal12">12,0</Thickness>
@@ -85,7 +85,7 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border Background="{TemplateBinding Background}" Height="40" Padding="12,0" CornerRadius="20">
+     <Border Background="{TemplateBinding Background}" Height="40" Padding="12,0" CornerRadius="8">
       <ContentPresenter VerticalAlignment="Center"/>
      </Border>
     </ControlTemplate>
@@ -108,7 +108,7 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="TextBox">
-     <Border Background="{TemplateBinding Background}" CornerRadius="22" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+     <Border Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
       <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
      </Border>
     </ControlTemplate>

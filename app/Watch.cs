@@ -111,6 +111,8 @@ public partial class AccountWindow
             person.MouseLeftButtonUp += (_, args) => { args.Handled = true; Go(new("channel", channelId)); };
         }
         var channel = Line(person);
+        string rating = data.Rating.ToLowerInvariant();
+        var paints = new List<Action>();
         void AddAction(Panel parent, string label, string kind, string id)
         {
             var button = ButtonFor(label, () => { }, kind == "subscribe" ? "ActiveChip" : "PillButton");
@@ -130,16 +132,41 @@ public partial class AccountWindow
             System.Windows.Automation.AutomationProperties.SetName(button, kind switch
             { "like" => "Нравится", "dislike" => "Не нравится", _ => label });
             button.Margin = kind == "subscribe" ? default : Gap(right: 8);
+            bool subscribed = data.Subscribed == true;
+            void Paint()
+            {
+                bool active = kind switch
+                {
+                    "subscribe" => !subscribed,
+                    "saveLater" => laterIds.Contains(item.Id),
+                    _ => rating == kind
+                };
+                button.SetResourceReference(BackgroundProperty, active ? "Text" : "Surface2");
+                button.SetResourceReference(ForegroundProperty, active ? "Bg" : "Text");
+                if (kind == "subscribe") button.Content = subscribed ? "Вы подписаны" : label;
+            }
+            paints.Add(Paint);
+            Paint();
             button.Click += async (_, _) =>
             {
                 button.IsEnabled = false;
                 try
                 {
-                    await Catalog.Get(kind, id, token: token);
-                    button.SetResourceReference(BackgroundProperty, "Primary");
-                    button.SetResourceReference(ForegroundProperty, "OnPrimary");
-                    if (kind == "subscribe") button.Content = "Вы подписаны";
-                    Notify("Действие выполнено");
+                    if (kind == "saveLater") await ToggleLater(item);
+                    else if (kind == "subscribe")
+                    {
+                        await Catalog.Get(subscribed ? "unsubscribe" : kind, id, token: token);
+                        subscribed = !subscribed;
+                        Notify(subscribed ? "Вы подписаны" : "Подписка отменена");
+                    }
+                    else
+                    {
+                        bool remove = rating == kind;
+                        await Catalog.Get(remove ? "removeLike" : kind, id, token: token);
+                        rating = remove ? "" : kind;
+                        Notify(remove ? "Оценка снята" : "Оценка сохранена");
+                    }
+                    foreach (var paint in paints) paint();
                 }
                 catch (OperationCanceledException) { }
                 catch { Notify("Не удалось выполнить действие «" + label + "»"); }

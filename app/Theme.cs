@@ -7,16 +7,6 @@ namespace MonoTube;
 
 public static class Theme
 {
-    internal static readonly string[] Accents = ["#F5F6F8", "#4DA3FF", "#E3B866", "#3CCB8A", "#E5484D", "#FFFFFF"];
-
-    internal static void Accent(string color)
-    {
-        if (!Accents.Contains(color)) color = Accents[0];
-        var resources = Application.Current.Resources;
-        resources["Primary"] = new System.Windows.Media.BrushConverter().ConvertFromString(color);
-        resources["OnPrimary"] = new System.Windows.Media.BrushConverter().ConvertFromString("#0B0C10");
-    }
-
     public static void Apply(string name)
     {
         var palette = name?.ToLowerInvariant() switch

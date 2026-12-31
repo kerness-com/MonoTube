@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.Windows;
 using System.Windows.Controls;
 using static MonoTube.Elements;
@@ -6,6 +7,30 @@ namespace MonoTube;
 
 public partial class AccountWindow
 {
+    private Action<Key>? captureKey;
+    private static readonly Dictionary<Key,string> shortcuts = new()
+    {
+        [Key.BrowserSearch]="Поиск", [Key.K]="Пауза", [Key.Space]="Пауза (вторая клавиша)",
+        [Key.J]="Назад на 10 секунд", [Key.L]="Вперёд на 10 секунд",
+        [Key.Left]="Назад на 5 секунд", [Key.Right]="Вперёд на 5 секунд",
+        [Key.Up]="Громче", [Key.Down]="Тише", [Key.M]="Звук", [Key.C]="Субтитры",
+        [Key.F]="Полный экран", [Key.I]="Мини-плеер", [Key.T]="Широкий режим",
+        [Key.OemComma]="Медленнее", [Key.OemPeriod]="Быстрее"
+    };
+
+    private string BindingFor(Key key) => prefs.Keys.GetValueOrDefault(key.ToString(),
+        key == Key.BrowserSearch ? "Control+K" : key.ToString());
+    private static string Gesture(Key key) => Keyboard.Modifiers switch
+    {
+        ModifierKeys.None => key.ToString(), ModifierKeys.Control => "Control+" + key, _ => ""
+    };
+    private Key MapShortcut(Key key)
+    {
+        if (key == Key.Escape) return key;
+        string gesture = Gesture(key);
+        return shortcuts.Keys.FirstOrDefault(action => BindingFor(action) == gesture);
+    }
+
     private void Settings()
     {
         var root = Body();
@@ -53,8 +78,9 @@ public partial class AccountWindow
             button.Padding = default;
             button.Height = 22;
             var track = Block("SurfaceHover", 40, 22);
-            track.CornerRadius = new CornerRadius(11);
+            track.CornerRadius = new CornerRadius(6);
             var knob = Block("OnPrimary", 16, 16, true);
+            knob.CornerRadius = new CornerRadius(4);
             knob.Margin = new Thickness(3,0,3,0);
             track.Child = knob;
             button.Content = track;
@@ -95,34 +121,40 @@ public partial class AccountWindow
         Row("Качество", Choice([0, 360, 480, 720, 1080, 1440, 2160], prefs.Quality,
             x => x == 0 ? "Авто" : x + "p", x => prefs.Quality = x), "Для новых видео");
         Row("Продолжать с места остановки", Toggle(prefs.ContinuePlayback, x => prefs.ContinuePlayback = x));
-        Section("Дополнительно");
         Row("Скорость", Choice([.5, .75, 1, 1.25, 1.5, 1.75, 2], prefs.Speed, x => x + "×", x => prefs.Speed = x));
         Row("Автопродолжение", Toggle(prefs.AutoPlay, x => prefs.AutoPlay = x));
-        Section("Цвет");
-        var colors = Line();
-        foreach (string hex in Theme.Accents)
-        {
-            var choice = ButtonFor("", () =>
-            {
-                prefs.Accent = hex;
-                Theme.Accent(hex);
-                foreach (Button swatch in colors.Children)
-                    ((System.Windows.Shapes.Ellipse)swatch.Content).StrokeThickness = (string)swatch.Tag == hex ? 3 : 0;
-                prefs.Save();
-            }, "IconButton");
-            choice.Tag = hex;
-            choice.Content = new System.Windows.Shapes.Ellipse { Width = 26, Height = 26,
-                Fill = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(hex)!,
-                StrokeThickness = prefs.Accent == hex ? 3 : 0, Stroke = System.Windows.Media.Brushes.Gray };
-            colors.Children.Add(choice);
-        }
-        Row("Акцент", colors);
         Section("Горячие клавиши");
-        Row("Поиск", Label("Ctrl + K", "Caption"));
-        Row("Воспроизведение и пауза", Label("K", "Caption"));
-        Row("Назад и вперёд на 10 секунд", Label("J / L", "Caption"));
-        Row("Полный экран", Label("F", "Caption"));
-        Row("Мини-плеер", Label("I", "Caption"));
+        foreach (var (action, label) in shortcuts)
+        {
+            string Display() => BindingFor(action).Replace("Control+", "Ctrl + ");
+            var button = ButtonFor(Display(), () => {}, "PillButton");
+            button.MinWidth = 48;
+            button.Click += (_, _) =>
+            {
+                captureKey?.Invoke(Key.Escape);
+                button.Content = "Нажмите клавишу";
+                captureKey = key =>
+                {
+                    if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift) return;
+                    if (key != Key.Escape)
+                    {
+                        var binding = Gesture(key);
+                        if (key is Key.System or Key.None or Key.ImeProcessed || binding == "" ||
+                            shortcuts.Keys.Any(other => other != action && BindingFor(other) == binding))
+                        {
+                            Notify("Клавиша занята или недоступна");
+                            return;
+                        }
+                        prefs.Keys[action.ToString()] = binding;
+                        prefs.Save();
+                        Notify("Клавиша сохранена");
+                    }
+                    captureKey = null;
+                    button.Content = Display();
+                };
+            };
+            Row(label, button);
+        }
         Section("Аккаунт");
         Row("YouTube", ButtonFor("Выйти", SignOut, "PillButton"));
         var update = ButtonFor("Обновить", () => { }, "PillButton");
@@ -146,7 +178,7 @@ public partial class AccountWindow
             finally { update.IsEnabled = true; }
         };
         Row("yt-dlp", update);
-        void SelectSection(string selected, params string[] names)
+        void SelectSection(string selected)
         {
             foreach (Button button in sections.Children)
             {
@@ -155,28 +187,20 @@ public partial class AccountWindow
                 button.SetResourceReference(ForegroundProperty, active ? "Text" : "TextSecondary");
             }
             content.Children.Clear();
-            foreach (var name in names)
-            {
-                var box = groups[name];
-                box.Margin = Gap(top: content.Children.Count == 0 ? 0 : 16);
-                content.Children.Add(box);
-            }
+            captureKey?.Invoke(Key.Escape);
+            content.Children.Add(groups[selected]);
+            Fade(content, 0, 1, "MenuDuration");
             Scroller.ScrollToTop();
         }
         foreach (string name in new[] { "Внешний вид", "Воспроизведение", "Спонсоры", "Горячие клавиши", "Аккаунт" })
         {
-            var nav = ButtonFor(name, () =>
-            {
-                if (name == "Внешний вид") SelectSection(name, name, "Спонсоры", "Воспроизведение", "Цвет");
-                else if (name == "Воспроизведение") SelectSection(name, name, "Дополнительно");
-                else SelectSection(name, name);
-            });
+            var nav = ButtonFor(name, () => SelectSection(name));
             nav.HorizontalContentAlignment = HorizontalAlignment.Left;
             nav.Padding = new Thickness(14, 0, 14, 0);
             nav.FontSize = 14;
             sections.Children.Add(nav);
         }
-        SelectSection("Внешний вид", "Внешний вид", "Спонсоры", "Воспроизведение");
+        SelectSection("Внешний вид");
     }
 
     private async void SignOut()
@@ -191,6 +215,7 @@ public partial class AccountWindow
             prefs.Hidden.Clear();
             prefs.Stats = new();
             queue.Clear();
+            laterIds.Clear();
             prefs.Save();
             knownTitles.Clear();
             Query.Clear();

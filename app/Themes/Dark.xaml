@@ -8,6 +8,7 @@
     <SolidColorBrush x:Key="TextSecondary" Color="#A9ADB8"/>
     <SolidColorBrush x:Key="TextMuted" Color="#85858E"/>
     <SolidColorBrush x:Key="Surface2" Color="#1C1F27"/>
+    <SolidColorBrush x:Key="Primary" Color="#F5F6F8"/>
     <SolidColorBrush x:Key="OnPrimary" Color="#0B0C10"/>
     <SolidColorBrush x:Key="Secondary" Color="#1FFFFFFF"/>
     <SolidColorBrush x:Key="PrimaryHover" Color="#14000000"/>
