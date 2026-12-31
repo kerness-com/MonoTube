@@ -15,7 +15,7 @@
     <Button x:Name="Login" Content="Войти" FontSize="14" FontWeight="SemiBold" Style="{StaticResource PrimaryButton}" Click="SignInClick"/>
    </StackPanel>
   </Grid>
-  <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden" PanningMode="VerticalOnly" ScrollChanged="Scrolled" Visibility="Collapsed">
+  <ScrollViewer x:Name="Scroller" CanContentScroll="False" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden" PanningMode="VerticalOnly" ScrollChanged="Scrolled" Visibility="Collapsed">
    <StackPanel x:Name="Page"/>
   </ScrollViewer>
   <Grid x:Name="Header" Height="{StaticResource HeaderHeight}" VerticalAlignment="Top" MouseLeftButtonDown="DragHeader" Background="Transparent">

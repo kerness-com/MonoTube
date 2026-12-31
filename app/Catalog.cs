@@ -17,6 +17,7 @@ internal sealed record Video
     public string Views { get; init; } = "";
     public string Date { get; init; } = "";
     public string PlaylistId { get; init; } = "";
+    public bool Live { get; init; }
     public int Progress { get; init; }
     public string Metadata => Join(Views, Date);
     public string Byline => Join(Channel, Duration);

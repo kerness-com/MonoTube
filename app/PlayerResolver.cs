@@ -8,6 +8,7 @@ internal static class PlayerResolver
     internal sealed record Storyboard(int Rows, int Columns, (string Url, double Duration)[] Sheets);
     internal sealed class Media(string video, string? audio, string? subtitle, Storyboard? preview)
     {
+        internal Dictionary<string, string[]> Captions { get; init; } = [];
         internal double[] Chapters { get; init; } = [];
         internal Dictionary<string, string> Tracks { get; init; } = [];
         internal string Video => video;
@@ -40,7 +41,7 @@ internal static class PlayerResolver
     {
         try
         {
-            await Task.Delay(180, token);
+            await Task.Delay(120, token);
             await ResolveAsync(id, quality, token, true);
         }
         catch (OperationCanceledException) { }
@@ -78,28 +79,36 @@ internal static class PlayerResolver
         return result;
     }
 
-    private static async Task<(int Code, Media? Source)> Fetch(string id, int quality, bool preload, CancellationToken token)
+    internal static async Task<(int Code, Media? Source)> Fetch(string id, int quality, bool preload, CancellationToken token, bool retry = false)
     {
         int height = quality == 0 ? 1080 : quality;
         string filter = $"[height<={height}][protocol=https]";
         string allowed = height <= 1080 ? "avc1" : "vp9";
         string selection = $"bv{filter}[vcodec^={allowed}]+ba[protocol=https]/bv{filter}[vcodec!^=av01]+ba[protocol=https]/b[height<={height}][vcodec!^=av01]";
-        var result = await PlaybackProbe.ExtractAsync("https://www.youtube.com/watch?v=" + id,
-            ["--dump-json", "-f", selection], token, preload ? [] : null);
+        var result = retry ? default : await PlaybackProbe.ExtractAsync("https://www.youtube.com/watch?v=" + id,
+            ["--dump-json", "--no-check-formats", "--extractor-args", "youtube:player_client=visionos;skip=hls", "-f", selection], token, []);
+        if (retry || result.Code is 22 or 23 or 24)
+            result = await PlaybackProbe.ExtractAsync("https://www.youtube.com/watch?v=" + id,
+                ["--dump-json", "-f", selection], token, preload ? [] : null);
         if (result.Code != 0) return (result.Code, null);
         using var json = JsonDocument.Parse(result.Url);
         var root = json.RootElement;
         var urls = root.TryGetProperty("requested_formats", out var formats)
             ? formats.EnumerateArray().Select(Url).ToArray() : [Url(root)];
         if (urls.Length is < 1 or > 2 || urls.Any(url => !Trusted(url, ".googlevideo.com"))) return (25, null);
+        // Prefer a direct, complete audio stream over a storyboard or an HLS fragment.
         Dictionary<string, string> tracks = [];
-        if (urls.Length == 2 && root.TryGetProperty("formats", out var all))
+        if (root.TryGetProperty("formats", out var all))
             foreach (var f in all.EnumerateArray())
                 if (f.TryGetProperty("vcodec", out var codec) && codec.GetString() == "none"
+                    && f.TryGetProperty("acodec", out var audio) && audio.GetString() is not (null or "none")
+                    && f.TryGetProperty("protocol", out var protocol) && protocol.GetString() == "https"
                     && f.TryGetProperty("language", out var lang) && lang.GetString() is { Length: > 0 } language
                     && Trusted(Url(f), ".googlevideo.com")) tracks[language] = Url(f);
-        return (0, new Media(urls[0], urls.ElementAtOrDefault(1), Subtitle(root), Preview(root))
+        var captions = Subtitles(root);
+        return (0, new Media(urls[0], urls.ElementAtOrDefault(1), captions.Values.FirstOrDefault()?.FirstOrDefault(), Preview(root))
         {
+            Captions = captions,
             Tracks = tracks,
             Chapters = root.TryGetProperty("chapters", out var chapters) && chapters.ValueKind == JsonValueKind.Array
                 ? chapters.EnumerateArray().Where(c => c.TryGetProperty("start_time", out var t) && t.ValueKind == JsonValueKind.Number)
@@ -115,20 +124,24 @@ internal static class PlayerResolver
     private static string Url(JsonElement entry) =>
         entry.TryGetProperty("url", out var url) ? url.GetString() ?? "" : "";
 
-    private static string? Subtitle(JsonElement root)
+    private static Dictionary<string,string[]> Subtitles(JsonElement root)
     {
+        Dictionary<string,string[]> options = [];
         foreach (var key in new[] { "subtitles", "automatic_captions" })
         {
             if (!root.TryGetProperty(key, out var tracks) || tracks.ValueKind != JsonValueKind.Object) continue;
             foreach (var track in tracks.EnumerateObject().OrderBy(t =>
                 t.Name is "ru" or "ru-orig" ? 0 : t.Name.EndsWith("-orig") ? 1 : t.Name == "en" ? 2 : 3))
             {
-                foreach (var format in track.Value.EnumerateArray())
-                    if (format.TryGetProperty("ext", out var ext) && ext.GetString() == "vtt"
-                        && Trusted(Url(format), ".youtube.com")) return Url(format);
+                var links = track.Value.EnumerateArray().Where(f => f.TryGetProperty("ext", out var ext)
+                    && ext.GetString() == "vtt" && Trusted(Url(f), ".youtube.com"))
+                    .Select(Url).Where(url => !url.Contains("/manifest/")).Distinct().ToArray();
+                if (links.Length == 0 || track.Name == "live_chat") continue;
+                var kind = key == "subtitles" ? "Автор" : links.Any(x => x.Contains("tlang=")) ? "Перевод" : "Авто";
+                options[$"{track.Name} · {kind}"] = links;
             }
         }
-        return null;
+        return options;
     }
 
     private static Storyboard? Preview(JsonElement root)

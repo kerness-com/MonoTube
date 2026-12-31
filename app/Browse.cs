@@ -70,7 +70,7 @@ public partial class AccountWindow
         else if (item.PlaylistId != "") Go(new("playlist", item.PlaylistId));
     }
 
-    private FrameworkElement Card(Video item, bool related = false)
+    private FrameworkElement Card(Video item, bool related = false, bool transient = false)
     {
         if (knownTitles.Count < 200 && !knownTitles.Contains(item.Title)) knownTitles.Add(item.Title);
         bool home = route.Kind == "home" || route.Library || related;
@@ -80,10 +80,10 @@ public partial class AccountWindow
         var thumb = Block("Surface");
         if (related) thumb.CornerRadius = new CornerRadius(8);
         preview.Children.Add(thumb);
-        if (item.Duration != "")
+        if (item.Duration != "" || item.Live)
         {
             var time = new Border { Background = R<Brush>("TimeBg"), Padding = Gap(4, 0, 4), Margin = Gap(8, 8, 8, 8),
-                CornerRadius = R<CornerRadius>("LabelRadius"), Child = Label(item.Duration, "Caption", "White"),
+                CornerRadius = R<CornerRadius>("LabelRadius"), Child = Label(item.Live ? "В эфире" : item.Duration, "Caption", "White"),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
             if (home)
             {
@@ -92,6 +92,7 @@ public partial class AccountWindow
                 time.CornerRadius = new CornerRadius(6);
                 ((TextBlock)time.Child).FontSize = 13;
             }
+            if (item.Live) time.Background = Brushes.Firebrick;
             preview.Children.Add(time);
         }
         double progress = Progress(item);
@@ -106,7 +107,7 @@ public partial class AccountWindow
         tools.Visibility = Visibility.Collapsed;
         preview.Children.Add(tools);
         card.Children.Add(preview);
-        var details = new DockPanel { Margin = Gap(top: 12), Height = home ? double.NaN : D("CardMetaHeight") };
+        var details = new DockPanel { Margin = Gap(top: 12), Height = double.NaN };
         var avatar = Block("Surface", D("AvatarSize"), D("AvatarSize"), true);
         if (item.Id != "")
         {
@@ -120,7 +121,8 @@ public partial class AccountWindow
         title.FontWeight = FontWeights.SemiBold;
         title.FontSize = 16;
         title.LineHeight = 24;
-        title.Height = 48;
+        title.MaxHeight = 48;
+        if (route.Kind != "subscriptions") title.Height = 48;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.Margin = new Thickness(0, 0, 0, home ? 2 : 4);
         lines.Children.Add(title);
@@ -176,7 +178,7 @@ public partial class AccountWindow
             if (home && progress > 0) bar.Width = Math.Min(width, Math.Max(6, bar.Width));
             preview.Clip = new RectangleGeometry(new Rect(0, 0, width, preview.Height), radius, radius);
         }
-        if (route.Kind == "home" || related) SizeCard();
+        if (transient || related) SizeCard();
         else Responsive(SizeCard);
         void Zoom(bool hover)
         {

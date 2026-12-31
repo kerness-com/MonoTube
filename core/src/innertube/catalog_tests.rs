@@ -37,3 +37,18 @@ fn comments_use_only_the_comment_section() {
 fn rejects_empty_or_changed_response() {
     assert_eq!(parse("home", &json!({})), Err(Failure::Format));
 }
+
+#[test]
+fn separates_streams_and_suppresses_modern_shorts() {
+    let feed = json!({"contents":{"items":[
+        {"lockupViewModel":{"contentType":"LOCKUP_CONTENT_TYPE_VIDEO","contentId":"abcdefghijk",
+         "metadata":{"lockupMetadataViewModel":{"title":{"content":"Short"}}},
+         "rendererContext":{"command":{"url":"/shorts/abcdefghijk"}}}},
+        {"videoRenderer":{"videoId":"12345678901","title":"Live","badges":[{"metadataBadgeRenderer":{"style":"BADGE_STYLE_TYPE_LIVE_NOW"}}]}},
+        {"videoRenderer":{"videoId":"abcdefghij2","title":"Live archive"}}
+    ]}});
+    let result = parse("subscriptions", &feed).unwrap();
+    assert_eq!(result["items"].as_array().unwrap().len(), 2);
+    assert_eq!(result["items"][0]["live"], true);
+    assert_eq!(result["items"][1]["live"], false);
+}

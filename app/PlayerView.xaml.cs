@@ -85,16 +85,16 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Mini.Click += (_, _) => ToggleMini?.Invoke();
         Restore.Click += (_, _) => ToggleMini?.Invoke();
         Dismiss.Click += (_, _) => CloseMini?.Invoke();
-        Captions.Click += (_, _) => ToggleCaptions();
+        Captions.Click += (_, _) => SelectCaptions(Captions);
         Options.Click += (_, _) => Choose(Options,
-            new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed), "Звуковая дорожка · " + language },
+            new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed), "Звук · " + language, "Субтитры · " + (captions ? captionName : "Выкл") },
             "", x => x, x => Dispatcher.InvokeAsync(() =>
             {
                 if (x.StartsWith("Качество")) Choose(Options, Qualities, quality, QualityText,
                     async q => { if (q != quality) { quality = q; await LoadAsync(position); } });
                 else if (x.StartsWith("Скорость")) Choose(Options, Speeds, speed, SpeedText, SetSpeed);
-                else Choose(Options, tracks.Keys.Prepend("Авто").ToArray(), language, v => v,
-                    async v => { if (v != language) { language = v; await LoadAsync(position); } });
+                else if (x.StartsWith("Субтитры")) SelectCaptions(Options);
+                else Choose(Options, tracks.Keys.Prepend("Авто").ToArray(), language, v => v, SwitchAudio);
             }));
         Retry.Click += async (_, _) =>
         {
@@ -110,7 +110,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         };
         Track.LostMouseCapture += (_, _) => { scrubbing = false; HidePreview(); };
         Track.MouseLeave += (_, _) => { if (!scrubbing) HidePreview(); };
-        Undo.Click += (_, _) => { Undo.Visibility = Visibility.Collapsed; Seek(undoPosition); };
+        Undo.Click += (_, _) => { Undo.Visibility = Visibility.Collapsed; Seek(undoPosition, true); if (paused) TogglePause(); };
         if (SystemParameters.ClientAreaAnimation)
             ((RotateTransform)Spinner.RenderTransform).BeginAnimation(RotateTransform.AngleProperty,
                 new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever });
@@ -129,9 +129,11 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         return LoadAsync(double.IsFinite(startSeconds) ? Math.Max(0, startSeconds) : 0);
     }
 
-    private async Task LoadAsync(double start)
+    private bool retried;
+    private async Task LoadAsync(double start, bool retry = false)
     {
         if (disposed) return;
+        retried = retry;
         PlaybackInterrupted?.Invoke();
         Stop();
         request = new();
@@ -149,7 +151,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         {
             var id = videoId;
             var cap = quality;
-            var result = await Task.Run(() => PlayerResolver.ResolveAsync(id, cap, token), token);
+            var result = await Task.Run(() => retry ? PlayerResolver.Fetch(id, cap, false, token, true) : PlayerResolver.ResolveAsync(id, cap, token), token);
             if (token.IsCancellationRequested) return;
             if (result.Source is not { } source)
             {
@@ -171,7 +173,16 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void Start(PlayerResolver.Media source)
     {
-        SubtitleUrl = source.Subtitle;
+        captionTracks = source.Captions;
+        if (!captionTracks.ContainsKey(captionName)) captionName = captionTracks.Keys.FirstOrDefault() ?? "";
+        SubtitleUrl = captionTracks.GetValueOrDefault(captionName)?.FirstOrDefault();
+        if (sponsorRequest == null && videoId.Length == 11)
+        {
+            sponsorRequest = new();
+            _ = LoadSponsors(videoId, sponsorRequest.Token);
+        }
+        originalAudio = source.Audio;
+        loadedAudio.Clear();
         storyboard = source.Preview;
         chapters = source.Chapters;
         tracks = source.Tracks;
@@ -179,6 +190,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             source = new PlayerResolver.Media(source.Video, track, source.Subtitle, storyboard);
         else language = "Авто";
         engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
+        loadedAudio[language] = "1";
         UpdateButtons();
     }
 
@@ -189,7 +201,16 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         var current = engine;
         if (current == null) return;
         bool wasLoaded = current.Loaded;
-        if (!current.Poll()) { Error("Ошибка воспроизведения"); return; }
+        if (!current.Poll())
+        {
+            if (!retried && !current.Loaded)
+            {
+                PlayerResolver.Invalidate(videoId, quality);
+                _ = LoadAsync(resume, true);
+            }
+            else Error("Ошибка воспроизведения");
+            return;
+        }
         Spinner.Visibility = VisibleIf(current.Buffering);
         if (!wasLoaded && current.Loaded)
         {
@@ -237,8 +258,14 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         request?.Cancel();
         request?.Dispose();
         request = null;
+        captionRequest?.Cancel();
         engine?.Dispose();
         engine = null;
+        foreach (var file in subtitleFiles)
+        {
+            try { System.IO.File.Delete(file); } catch (System.IO.IOException) { }
+        }
+        subtitleFiles.Clear();
         Undo.Visibility = Spinner.Visibility = Visibility.Collapsed;
         if (menu != null) menu.IsOpen = false;
     }
@@ -246,6 +273,8 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     public void Dispose()
     {
         disposed = true;
+        sponsorRequest?.Cancel();
+        sponsorRequest?.Dispose();
         PresentationSource.RemoveSourceChangedHandler(this, SourceChanged);
         LayoutUpdated -= LayoutChanged;
         Disconnect();
@@ -263,12 +292,12 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Reveal();
     }
 
-    public void Seek(double seconds)
+    public void Seek(double seconds, bool exact = false)
     {
         if (engine == null || duration <= 0 || !double.IsFinite(seconds)) return;
         position = Math.Clamp(seconds, 0, duration);
         PlaybackInterrupted?.Invoke();
-        engine.Command("seek", PlayerEngine.Number(position), "absolute+keyframes");
+        engine.Command("seek", PlayerEngine.Number(position), exact ? "absolute+exact" : "absolute+keyframes");
         DrawProgress();
         Reveal();
     }
@@ -281,14 +310,80 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         UpdateButtons();
     }
 
-    private void ApplyCaptions()
+    private readonly Dictionary<string,string> loadedAudio = [];
+    private string? originalAudio;
+    private Dictionary<string,string[]> captionTracks = [];
+    private string captionName = "";
+    private readonly List<string> subtitleFiles = [];
+    private CancellationTokenSource? captionRequest;
+
+    private void SwitchAudio(string selected)
     {
-        if (captions && !attached && SubtitleUrl != null)
+        if (language == selected || engine is not { Loaded:true } current) return;
+        string? url = selected == "Авто" ? originalAudio : tracks.GetValueOrDefault(selected);
+        if (loadedAudio.TryGetValue(selected, out var id))
         {
-            engine?.Command("sub-add", SubtitleUrl, "select");
-            attached = true;
+            current.Command("set", "aid", id);
+            language = selected;
+            return;
         }
-        engine?.Command("set", "sub-visibility", captions ? "yes" : "no");
+        if (url == null) { Failed?.Invoke("Дорожка недоступна"); return; }
+        // mpv keeps the old track playing until the new URL has opened.
+        current.AddTrack("audio-add", url, ok =>
+        {
+            if (engine != current) return;
+            var aid = current.AudioId();
+            if (!ok || aid == null) { Failed?.Invoke("Не удалось подключить дорожку"); return; }
+            loadedAudio[selected] = aid;
+            language = selected;
+        });
+    }
+
+    private void SelectCaptions(Button owner) =>
+        Choose(owner, captionTracks.Keys.Prepend("Выкл").ToArray(), captions ? captionName : "Выкл", x => x, choice =>
+        {
+            if (choice == "Выкл") { if (captions) ToggleCaptions(); return; }
+            if (choice != captionName) attached = false;
+            captionName = choice;
+            SubtitleUrl = captionTracks[choice][0];
+            captions = true;
+            ApplyCaptions();
+            UpdateButtons();
+        });
+
+    private async void ApplyCaptions()
+    {
+        captionRequest?.Cancel();
+        if (engine is not { } current) return;
+        current.Command("set", "sub-visibility", captions ? "yes" : "no");
+        if (!captions || attached || !captionTracks.TryGetValue(captionName, out var urls)) return;
+        captionRequest?.Dispose();
+        captionRequest = new();
+        var token = captionRequest.Token;
+        try
+        {
+            var vtt = await SponsorService.Subtitles(urls, token);
+            token.ThrowIfCancellationRequested();
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"monotube-{Guid.NewGuid():N}.vtt");
+            subtitleFiles.Add(path);
+            await System.IO.File.WriteAllTextAsync(path, vtt, token);
+            token.ThrowIfCancellationRequested();
+            current.AddTrack("sub-add", path, ok =>
+            {
+                if (token.IsCancellationRequested) return;
+                attached = ok;
+                if (!ok) Failed?.Invoke("Плеер не принял субтитры");
+            });
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch
+        {
+            if (token.IsCancellationRequested) return;
+            captions = false;
+            current.Command("set", "sub-visibility", "no");
+            UpdateButtons();
+            Failed?.Invoke("Не удалось загрузить субтитры. Выберите другой язык.");
+        }
     }
 
     public bool HandleKey(Key key)

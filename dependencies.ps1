@@ -44,3 +44,12 @@ if (!(Test-Path $vswhere) -or !(& $vswhere -products * -requires Microsoft.Visua
     $env:LIB = "$crt;$tools\sdk\c\um\x64;$tools\sdk\c\ucrt\x64"
     $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = "$(rustc --print sysroot)\lib\rustlib\x86_64-pc-windows-msvc\bin\rust-lld.exe"
 }
+
+# Private runtime for the warmed resolver. No dependency on the user's Python installation.
+Get-VerifiedAsset 'runtime.zip' 'https://www.python.org/ftp/python/3.14.2/python-3.14.2-embed-amd64.zip' 'F05E28D161C6B15AF64A7CB7F08B4A22B3A6B03EEE71BAEE24EA557B3BDD5798'
+Get-VerifiedAsset 'resolver.whl' 'https://files.pythonhosted.org/packages/c8/b0/648ddb4e9c0a03af66f85e363f8034def1ca281c48e73118238e00676299/yt_dlp-2026.12.12-py3-none-any.whl' '76B13E5485F34841BF10807BE1103BB9D8E0551C0AEF9AEDBFD0E8EB69D9D974'
+Get-VerifiedAsset 'ejs.whl' 'https://files.pythonhosted.org/packages/96/5b/283da7401a1450e3da44781dc95c6877ffb66769094e4cccf2a3f5443a66/yt_dlp_ejs-0.9.0-py3-none-any.whl' '26645E3C6EF8CF9FE1ECD99FBBC56C4E2571EE00D0E405BF042B8CEEED55659B'
+Expand-Asset runtime.zip resolver-314 python.exe
+Expand-Asset ejs.whl resolver-314 yt_dlp_ejs/__init__.py
+Copy-Item "$tools/resolver.whl" "$tools/resolver-314/resolver.whl" -Force
+Set-Content "$tools/resolver-314/python314._pth" @("python314.zip","resolver.whl",".") -Encoding ASCII

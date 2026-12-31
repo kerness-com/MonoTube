@@ -66,6 +66,13 @@ internal static class PlaybackProbe
             start.ArgumentList.Add(cookiePath);
         }
         start.ArgumentList.Add(input);
+        if (await ResolverWorker.Run(start.ArgumentList, token) is { } response)
+        {
+            if (response.Code == 20) return (20, "");
+            if (response.Code == 0 && response.Output.Length > 0) return (0, response.Output);
+            if (response.Error.Length > 0) return (FailureCode(response.Error), "");
+        }
+        // Use the bundled executable if the worker cannot start or loses its pipe.
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var errors = process.StandardError.ReadToEndAsync();
@@ -81,15 +88,15 @@ internal static class PlaybackProbe
         }
         string error = (await errors).ToLowerInvariant();
         string url = (await output).Trim();
-        if (process.ExitCode != 0)
-        {
-            if (error.Contains("bot") || error.Contains("captcha") || error.Contains("403") || error.Contains("429"))
-                return (21, "");
-            if (error.Contains("sign in") || error.Contains("login required")) return (22, "");
-            if (error.Contains("requested format")) return (23, "");
-            return (24, "");
-        }
-        return (0, url);
+        return process.ExitCode == 0 ? (0, url) : (FailureCode(error), "");
+    }
+
+    private static int FailureCode(string error)
+    {
+        if (error.Contains("bot") || error.Contains("captcha") || error.Contains("403") || error.Contains("429")) return 21;
+        if (error.Contains("sign in") || error.Contains("login required")) return 22;
+        if (error.Contains("requested format")) return 23;
+        return 24;
     }
 
     private static int Play(string url)

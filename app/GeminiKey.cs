@@ -7,7 +7,7 @@ namespace MonoTube;
 
 public partial class AccountWindow
 {
-    // The editor never reads an existing key into the UI or preferences.
+    // Existing keys never appear in the UI or preferences.
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct Credential
     {
@@ -24,6 +24,23 @@ public partial class AccountWindow
 
     [DllImport("advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern bool WriteKey(ref Credential credential, uint flags);
+
+    [DllImport("advapi32.dll", EntryPoint = "CredReadW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool ReadKey(string target, uint type, uint flags, out nint value);
+
+    [DllImport("advapi32.dll")]
+    private static extern void CredFree(nint value);
+
+    internal static string? GeminiKey()
+    {
+        if (!ReadKey("MonoTube/Gemini", 1, 0, out var handle)) return null;
+        try
+        {
+            var saved = Marshal.PtrToStructure<Credential>(handle);
+            return Marshal.PtrToStringUni(saved.Blob, (int)saved.Size / 2);
+        }
+        finally { CredFree(handle); }
+    }
 
     private void EditGeminiKey()
     {

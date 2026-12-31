@@ -59,18 +59,27 @@ fn metadata(v: &Value) -> Vec<String> {
         .collect()
 }
 
+fn badge(v: &Value, kind: &str) -> bool {
+    match v {
+        Value::Array(items) => items.iter().any(|v| badge(v, kind)),
+        Value::Object(map) => map.iter().any(|(key, value)| {
+            let tag = value.as_str().unwrap_or_default();
+            (matches!(key.as_str(), "style" | "badgeStyle" | "iconType" | "imageName" | "overlayStyle" | "badgeType")
+                && (tag == kind || tag.ends_with(&format!("_{kind}"))))
+            || (kind == "SHORTS" && key == "url" && (tag.starts_with("/shorts/") || tag.contains("youtube.com/shorts/")))
+            || (kind == "SHORTS" && matches!(key.as_str(), "reelWatchEndpoint" | "shortsLockupViewModel" | "shortsVideoEndpoint"))
+            || (kind == "LIVE" && key == "isLive" && value == true)
+            || badge(value, kind)
+        }),
+        _ => false,
+    }
+}
+
 fn video(v: &Value, key: &str) -> Option<Value> {
-    if find(v, "reelWatchEndpoint").is_some()
-        || v.pointer("/navigationEndpoint/commandMetadata/webCommandMetadata/url")
-            .and_then(Value::as_str)
-            .is_some_and(|s| s.starts_with("/shorts/"))
-        || v["thumbnailOverlays"].as_array().is_some_and(|o| {
-            o.iter()
-                .any(|x| x["thumbnailOverlayTimeStatusRenderer"]["style"] == "SHORTS")
-        })
-    {
+    if badge(v, "SHORTS") || badge(v, "SHORTS_LOGO_24") {
         return None;
     }
+    let live = badge(v, "LIVE") || badge(v, "LIVE_NOW") || badge(v, "LIVE_BROADCAST");
     let lock = key == "lockupViewModel";
     let playlist =
         key == "playlistRenderer" || (lock && v["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST");
@@ -136,7 +145,7 @@ fn video(v: &Value, key: &str) -> Option<Value> {
     if title.is_empty() {
         return None;
     }
-    let mut card = json!({"title":title,"channel":channel,"channelId":channel_id,"avatar":avatar,
+    let mut card = json!({"live":live,"title":title,"channel":channel,"channelId":channel_id,"avatar":avatar,
         "views":views,"date":date,"thumbnail":thumbnail,"duration":duration,
         "progress":first(v,&["percentDurationWatched","progressBarPercentage"]).as_u64().unwrap_or(0).min(100)});
     if playlist {

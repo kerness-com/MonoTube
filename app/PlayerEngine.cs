@@ -47,7 +47,8 @@ internal sealed class PlayerEngine : IDisposable
             Option("demuxer-max-bytes", "128MiB");
             Option("demuxer-max-back-bytes", "64MiB");
             Option("tls-verify", "yes");
-            Option("network-timeout", "20");
+            Option("network-timeout", "8");
+            Option("cache-pause-initial", "no");
             Option("osd-level", "0");
             Option("title", "MonoTube");
 
@@ -77,6 +78,26 @@ internal sealed class PlayerEngine : IDisposable
 
     internal static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
+    private ulong nextCommand = 10;
+    private readonly Dictionary<ulong, Action<bool>> completion = [];
+    [DllImport(Dll)] private static extern nint mpv_get_property_string(nint handle, string name);
+    [DllImport(Dll)] private static extern void mpv_free(nint data);
+
+    internal string? AudioId()
+    {
+        var value = mpv_get_property_string(handle, "aid");
+        if (value == 0) return null;
+        try { return Marshal.PtrToStringUTF8(value); }
+        finally { mpv_free(value); }
+    }
+
+    internal void AddTrack(string command, string path, Action<bool> done)
+    {
+        ulong id = ++nextCommand;
+        if (disposed || mpv_command_async(handle, id, [command, path, "select", null]) < 0) { done(false); return; }
+        completion[id] = done;
+    }
+
     internal void Command(params string[] args)
     {
         if (!disposed) mpv_command_async(handle, 0, [.. args, null]);
@@ -95,6 +116,9 @@ internal sealed class PlayerEngine : IDisposable
                 case 0: return true;
                 case 1: return false;
                 case 5 when Marshal.ReadInt64(ev, 8) == 1 && Marshal.ReadInt32(ev, 4) < 0: return false;
+                case 5:
+                    if (completion.Remove((ulong)Marshal.ReadInt64(ev, 8), out var done)) done(Marshal.ReadInt32(ev, 4) >= 0);
+                    break;
                 case 7:
                     if (Marshal.ReadInt32(data) != 0) return false;
                     Ended = true;

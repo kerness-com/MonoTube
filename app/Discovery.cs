@@ -12,6 +12,8 @@ public partial class AccountWindow
     private readonly List<Video> loadedVideos = [];
     private readonly Queue<Video> queue = [];
     private int filter;
+    private WrapPanel? liveGrid;
+    private readonly Dictionary<Video, FrameworkElement> feedCards = [];
 
     private static string ShortViews(string value) => Regex.Replace(value, @"\s*(просмотр\w*|views?)$", "", RegexOptions.IgnoreCase);
     private static string ShortDate(string value) => Regex.Replace(value.Replace(" назад", ""), @"\b(минут\w*|час\w*|день|дня|дней|недел\w*|месяц\w*|год\w*|лет)\b",
@@ -71,7 +73,18 @@ public partial class AccountWindow
     private void ShowVideos()
     {
         if (results == null) return;
-        results.Children.Clear();
+        // Keep already arranged rows in place when appending a continuation.
+        if (results.Children.Count == 1 && results.Children[0] is TextBlock) results.Children.Clear();
+        FrameworkElement FeedCard(Video video)
+        {
+            if (!feedCards.TryGetValue(video, out var card))
+            {
+                card = Card(video);
+                card.Margin = Gap(right: 16, bottom: route.Kind == "home" || route.Library ? 32 : 24);
+                feedCards.Add(video, card);
+            }
+            return card;
+        }
         bool Allowed(Video v) => !prefs.Hidden.Contains(v.Id) && !prefs.Hidden.Contains(ChannelKey(v));
         IEnumerable<Video> Selected(IEnumerable<Video> source) => filter switch
         {
@@ -87,19 +100,31 @@ public partial class AccountWindow
             int columns = HomeColumns;
             foreach (var video in Selected(resumeItems.Where(Allowed)).Take(columns))
             {
-                var card = Card(video);
+                var card = Card(video, transient: true);
                 card.Margin = Gap(right: 16, bottom: 32);
                 resumeGrid.Children.Add(card);
                 excluded.Add(video.Id);
             }
             ((StackPanel)resumeGrid.Parent).Visibility = excluded.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
-        foreach (var video in Selected(loadedVideos.Where(v => Allowed(v) && !excluded.Contains(v.Id))))
+        if (liveGrid != null)
         {
-            var card = Card(video);
-            card.Margin = Gap(right: 16, bottom: route.Kind == "home" || route.Library ? 32 : 24);
-            results.Children.Add(card);
+            liveGrid.Children.Clear();
+            foreach (var video in loadedVideos.Where(v => v.Live && Allowed(v))) liveGrid.Children.Add(FeedCard(video));
+            ((StackPanel)((ScrollViewer)liveGrid.Parent).Parent).Visibility = liveGrid.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
+        int index = 0;
+        foreach (var video in Selected(loadedVideos.Where(v => (liveGrid == null || !v.Live) && Allowed(v) && !excluded.Contains(v.Id))))
+        {
+            var card = FeedCard(video);
+            if (index >= results.Children.Count || results.Children[index] != card)
+            {
+                if (card.Parent == results) results.Children.Remove(card);
+                results.Children.Insert(index, card);
+            }
+            index++;
+        }
+        if (index < results.Children.Count) results.Children.RemoveRange(index, results.Children.Count - index);
         if (results.Children.Count == 0 && loadedVideos.Count != 0)
             results.Children.Add(Label("Среди загруженных видео нет совпадений", "Body", "TextSecondary"));
     }

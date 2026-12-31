@@ -127,6 +127,7 @@ public partial class AccountWindow : Window
         history.Clear();
         if (loggedIn)
         {
+            _ = Task.Run(ResolverWorker.Warm);
             Go(new("home"), false);
             _ = LoadAvatar();
         }
@@ -324,9 +325,11 @@ public partial class AccountWindow : Window
         fetching = false;
         more = "";
         results = null;
+        liveGrid = null;
         resumeGrid = null;
         resumeItems = [];
         displayed.Clear();
+        feedCards.Clear();
         loadedVideos.Clear();
         filter = 0;
         resize.Clear();
@@ -354,6 +357,21 @@ public partial class AccountWindow : Window
             {
                 var body = Body();
                 Heading(body, next, data);
+                if (next.Kind == "subscriptions")
+                {
+                    var streams = new StackPanel { Visibility = Visibility.Collapsed };
+                    var heading = Label("Сейчас в эфире", "H2");
+                    heading.Margin = Gap(bottom: 16);
+                    streams.Children.Add(heading);
+                    liveGrid = new WrapPanel { Margin = Gap(right: -16) };
+                    streams.Children.Add(new ScrollViewer
+                    {
+                        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                        Content = liveGrid
+                    });
+                    body.Children.Add(streams);
+                }
                 if (next.Kind is "subscriptions" or "search" or "channel") Filters(body);
                 results = new WrapPanel { Margin = Gap(right: -16) };
                 body.Children.Add(results);

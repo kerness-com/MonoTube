@@ -297,7 +297,7 @@ public partial class AccountWindow
 
     private void BeginPlayback(Video item, Grid host)
     {
-        var view = new PlayerView();
+        var view = new PlayerView { AutoSkip = prefs.Sponsors };
         playing = item;
         player = view;
         host.Children.Add(view);

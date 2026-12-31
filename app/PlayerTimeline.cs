@@ -56,25 +56,53 @@ internal sealed partial class PlayerView
             Marks.Children.Add(new Border { Width = 3, Height = 6, Background = Brushes.Black,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(time / duration * Track.ActualWidth, 0, 0, 0) });
-        foreach (var (start, end) in sponsors.Where(s => s.End <= duration))
+        foreach (var (start, end) in sponsors.Where(s => s.Start < duration))
         {
             Marks.Children.Add(new Border
             {
                 Style = (Style)FindResource("ProgressLine"), Background = (Brush)FindResource("Sponsor"),
-                Width = (end - start) / duration * Track.ActualWidth,
+                Width = (Math.Min(end, duration) - start) / duration * Track.ActualWidth,
                 Margin = new Thickness(start / duration * Track.ActualWidth, 0, 0, 0)
             });
         }
     }
 
+    internal bool AutoSkip { get; set; }
+    private CancellationTokenSource? sponsorRequest;
+
+    private async Task LoadSponsors(string id, CancellationToken token)
+    {
+        try
+        {
+            var ranges = await SponsorService.Lookup(id, token);
+            if (token.IsCancellationRequested) return;
+            if (ranges.Length == 0)
+            {
+                if (!AutoSkip || AccountWindow.GeminiKey() is not { Length: > 0 } key) return;
+                var urls = captionTracks.Values.FirstOrDefault();
+                if (urls == null) return;
+                ranges = await SponsorService.Analyze(key, urls, token);
+            }
+            if (!token.IsCancellationRequested) SetSponsors(ranges);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch { if (!token.IsCancellationRequested) Failed?.Invoke("Не удалось получить рекламные отрезки"); }
+    }
+
     private void CheckSponsors()
     {
-        if (paused) return;
+        if (paused || !AutoSkip) return;
         foreach (var (start, end) in sponsors)
         {
-            if (position < start || position >= end || end > duration || !skipped.Add(start)) continue;
+            if (position < start || position >= end || !skipped.Add(start)) continue;
             undoPosition = start;
-            Seek(end);
+            // SponsorBlock timings can refer to an older, longer edit.
+            if (end >= duration)
+            {
+                TogglePause();
+                Seek(Math.Max(0, duration - .25), true);
+            }
+            else Seek(end, true);
             undoUntil = Environment.TickCount64 + 5000;
             Undo.Visibility = Visibility.Visible;
             return;

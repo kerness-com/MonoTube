@@ -11,6 +11,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <Content Include="../.tools/resolver-314/**/*" Link="resolver/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="resolver.py" Link="resolver/resolver.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../.tools/yt-dlp-2026.12.12/**/*" Link="yt-dlp/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../core/target/release/monotube_core.dll;../.tools/mpv/libmpv-2.dll;../.tools/deno/deno.exe" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
