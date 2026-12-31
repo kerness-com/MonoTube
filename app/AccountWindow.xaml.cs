@@ -375,6 +375,19 @@ public partial class AccountWindow : Window
             if (next.Kind == "video") { await Watch(next.Video!, token); return; }
             if (next.Kind == "downloads") { DownloadsPage(); return; }
             Skeleton(home);
+            if (home && prefs.FeedCache.Length > 0)
+            {
+                try
+                {
+                    var cached = System.Text.Json.JsonSerializer.Deserialize<Feed>(prefs.FeedCache);
+                    if (cached != null)
+                    {
+                        Page.Children.Clear();
+                        await Front(cached, token);
+                    }
+                }
+                catch { prefs.FeedCache = ""; }
+            }
             var data = await Catalog.Get(next.Kind, next.Id, token: token);
             if (token.IsCancellationRequested) return;
             Page.Children.Clear();

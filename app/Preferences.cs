@@ -21,6 +21,7 @@ internal sealed class Preferences
     public WatchStats Stats { get; set; } = new();
     public HashSet<string> Hidden { get; set; } = [];
     public string[] Searches { get; set; } = [];
+    public string FeedCache { get; set; } = "";
 
     public static Preferences Load()
     {

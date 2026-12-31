@@ -101,6 +101,8 @@ public partial class AccountWindow
         results = HomeGrid();
         body.Children.Add(results);
         Append(data);
+        prefs.FeedCache = System.Text.Json.JsonSerializer.Serialize(data);
+        prefs.Save();
         var candidates = new List<Video>();
         string cursor = "";
         // History is paginated. Only fetch more when the first row is incomplete.

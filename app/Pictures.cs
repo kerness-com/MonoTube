@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Controls;
@@ -15,6 +17,8 @@ internal static class Pictures
     private static readonly SemaphoreSlim Slots = new(8);
     private static readonly ConcurrentDictionary<(string, int), Lazy<Task<BitmapSource?>>> Cache = new();
     private static readonly ConcurrentQueue<(string, int)> Order = new();
+    private static readonly string DiskCache = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonoTube-v2", "images");
 
     public static void Clear()
     {
@@ -45,7 +49,24 @@ internal static class Pictures
         await Slots.WaitAsync().ConfigureAwait(false);
         try
         {
-            var data = await Http.GetByteArrayAsync(uri).ConfigureAwait(false);
+            Directory.CreateDirectory(DiskCache);
+            string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uri.AbsoluteUri + "|" + width)));
+            string file = Path.Combine(DiskCache, hash + ".img");
+            byte[] data;
+            if (File.Exists(file))
+            {
+                data = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
+            }
+            else
+            {
+                data = await Http.GetByteArrayAsync(uri).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(file + ".tmp", data).ConfigureAwait(false);
+                File.Move(file + ".tmp", file, true);
+                var old = Directory.EnumerateFiles(DiskCache, "*.img")
+                    .Select(path => new FileInfo(path)).OrderBy(info => info.LastWriteTimeUtc).ToArray();
+                if (old.Length > 160)
+                    foreach (var info in old.Take(old.Length - 160)) info.Delete();
+            }
             using var stream = new MemoryStream(data);
             var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
             if (frame.PixelWidth is <= 0 or > 8192 || frame.PixelHeight is <= 0 or > 8192) return null;
