@@ -78,7 +78,7 @@ public partial class AccountWindow : Window
     private Panel? results;
     private readonly HashSet<string> displayed = [];
     private readonly List<Action> resize = [];
-    private double Edge => route.Kind == "home" || route.Library ? 48 : ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
+    private double Edge => route.Kind is "home" or "profile" || route.Library ? 48 : ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
     private double CardWidth
     {
         get
@@ -379,7 +379,7 @@ public partial class AccountWindow : Window
     private StackPanel Body()
     {
         var body = new StackPanel();
-        Responsive(() => body.Margin = new Thickness(Edge, route.Library ? 8 : 24, Edge, 48));
+        Responsive(() => body.Margin = new Thickness(Edge, route.Library || route.Kind == "profile" ? 8 : 24, Edge, 48));
         Page.Children.Add(body);
         return body;
     }
