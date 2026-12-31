@@ -26,6 +26,26 @@ public partial class AccountWindow
     private Video? playing;
     private Video? following;
     private DateTime lastSave;
+    private StackPanel? queuePanel;
+    private static string TimeLabel(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return time.TotalHours < 1 ? time.ToString(@"m\:ss") : $"{(int)time.TotalHours}:{time:mm\\:ss}";
+    }
+
+    private void UpdateQueuePanel()
+    {
+        if (queuePanel == null) return;
+        queuePanel.Children.Clear();
+        foreach (var item in queue.Take(12))
+        {
+            var card = Card(item, related: true);
+            card.Margin = Gap(bottom: 12);
+            queuePanel.Children.Add(card);
+        }
+        if (queue.Count == 0)
+            queuePanel.Children.Add(Label("Очередь пуста", "Caption", "TextSecondary"));
+    }
 
     private async Task LoadDislikes(Button button, string videoId, CancellationToken token)
     {
@@ -57,6 +77,12 @@ public partial class AccountWindow
         columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
         columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
         var side = new StackPanel();
+        var queueTitle = Label("Очередь просмотра", "H2");
+        queueTitle.Margin = Gap(bottom: 16);
+        queuePanel = new StackPanel();
+        queuePanel.Children.Add(Label("Очередь пуста", "Caption", "TextSecondary"));
+        side.Children.Add(queueTitle);
+        side.Children.Add(queuePanel);
         var relatedTitle = Label("Похожие", "H2");
         relatedTitle.Margin = Gap(bottom: 16);
         side.Children.Add(relatedTitle);
@@ -105,6 +131,43 @@ public partial class AccountWindow
         name.TextWrapping = TextWrapping.Wrap;
         name.Margin = new Thickness(0,20,0,12);
         main.Children.Add(name);
+        var sponsorBlock = new Border
+        {
+            Margin = Gap(bottom: 12),
+            Padding = Gap(12),
+            CornerRadius = R<CornerRadius>("PanelRadius"),
+            Background = R<Brush>("Surface")
+        };
+        var sponsorText = Label("Сэкономлено на спонсорах: 0 мин", "Caption");
+        sponsorBlock.Child = sponsorText;
+        main.Children.Add(sponsorBlock);
+        var chaptersBlock = new StackPanel { Margin = Gap(bottom: 12) };
+        main.Children.Add(chaptersBlock);
+        if (player != null)
+        {
+            player.SponsorSaved += seconds =>
+            {
+                Dispatcher.InvokeAsync(() => sponsorText.Text =
+                    $"Сэкономлено на спонсорах: {Math.Round(seconds / 60d, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} мин");
+            };
+            player.ChaptersChanged += times =>
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    chaptersBlock.Children.Clear();
+                    if (times.Count > 1)
+                    {
+                        chaptersBlock.Children.Add(Label("Главы", "H2"));
+                        foreach (var seconds in times.Where(x => x >= 0).Distinct())
+                        {
+                            var button = ButtonFor(TimeLabel(seconds), () => player?.SeekPublic(seconds), "GhostButton");
+                            button.Margin = Gap(bottom: 4);
+                            chaptersBlock.Children.Add(button);
+                        }
+                    }
+                });
+            };
+        }
         var copy = ButtonFor("Копировать ссылку", () =>
         {
             try { Clipboard.SetText(item.Link); Notify("Ссылка скопирована"); }
@@ -334,7 +397,7 @@ public partial class AccountWindow
             prefs.Resume.Remove(item.Id);
             prefs.Save();
             if (item.Local) return;
-            if (queue.TryDequeue(out var nextVideo)) Open(nextVideo);
+            if (queue.TryDequeue(out var nextVideo)) { UpdateQueuePanel(); Open(nextVideo); }
             else if (prefs.AutoPlay && following != null) Open(following);
         };
         view.PositionChanged += async (pos, duration) =>

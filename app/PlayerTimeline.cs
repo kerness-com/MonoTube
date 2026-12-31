@@ -46,6 +46,7 @@ internal sealed partial class PlayerView
         skipped.Clear();
         Undo.Visibility = Visibility.Collapsed;
         DrawMarks();
+        SponsorSaved?.Invoke(sponsors.Sum(s => Math.Max(0, s.End - s.Start)));
     }
 
     private void DrawMarks()

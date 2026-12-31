@@ -13,7 +13,11 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     public event Action? PlaybackInterrupted;
     public event Action<double, double>? PositionChanged;
     public event Action<string>? Failed;
+    public event Action<double>? SponsorSaved;
+    public event Action<IReadOnlyList<double>>? ChaptersChanged;
     public string? SubtitleUrl { get; private set; }
+    public IReadOnlyList<double> ChapterStarts => chapters;
+    public void SeekPublic(double seconds) => Seek(seconds, true);
 
     private static readonly double[] Speeds = [.25, .5, .75, 1, 1.25, 1.5, 1.75, 2];
     private static readonly int[] Qualities = [0, 360, 480, 720, 1080, 1440, 2160];
@@ -199,6 +203,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         originalLanguage = source.Original;
         storyboard = source.Preview;
         chapters = source.Chapters;
+        ChaptersChanged?.Invoke(chapters);
         tracks = source.Tracks;
         if (!tracks.ContainsKey(language)) language = originalLanguage;
         if (tracks.Count > 1 && tracks.TryGetValue(language, out string? track))
