@@ -1,6 +1,6 @@
 <Window x:Class="MonoTube.AccountWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MonoTube"
- Title="MonoTube" Style="{StaticResource AppWindow}" WindowStartupLocation="CenterScreen"
+ Title="MonoTube" Icon="MonoTube256.png" Style="{StaticResource AppWindow}" WindowStartupLocation="CenterScreen"
  Width="{StaticResource WindowWidth}" Height="{StaticResource WindowHeight}"
  MinWidth="{StaticResource WindowMinWidth}" MinHeight="{StaticResource WindowMinHeight}"
  WindowStyle="None" UseLayoutRounding="True" PreviewKeyDown="Shortcut">
@@ -28,8 +28,14 @@
      <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <Button x:Name="Brand" Width="Auto" Margin="0,0,32,0" Tag="brand" Click="NavigateClick"
-             Style="{StaticResource HeaderButton}" Padding="0" FontSize="16" FontWeight="SemiBold" Content="MonoTube"/>
+     <Button x:Name="Brand" Width="Auto" Margin="0,0,16,0" Tag="brand" Click="NavigateClick"
+             Style="{StaticResource HeaderButton}" Padding="0" FontSize="16" FontWeight="SemiBold" AutomationProperties.Name="MonoTube">
+      <StackPanel Orientation="Horizontal">
+       <Image x:Name="BrandIcon" Source="MonoTube64.png" Width="24" Height="24" Margin="0,0,8,0"
+              RenderOptions.BitmapScalingMode="HighQuality"/>
+       <TextBlock Text="MonoTube" VerticalAlignment="Center"/>
+      </StackPanel>
+     </Button>
      <StackPanel x:Name="Nav" Orientation="Horizontal">
       <Button x:Name="Home" Content="Главная" Tag="home" Click="NavigateClick" Style="{StaticResource HeaderTab}"
               local:Theme.Icon="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>
