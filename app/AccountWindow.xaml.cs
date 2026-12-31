@@ -351,6 +351,7 @@ public partial class AccountWindow : Window
         liveGrid = null;
         resumeGrid = null;
         resumeItems = [];
+        pendingResume = null;
         displayed.Clear();
         feedCards.Clear();
         loadedVideos.Clear();
@@ -508,6 +509,12 @@ public partial class AccountWindow : Window
     private async void Scrolled(object sender, ScrollChangedEventArgs e)
     {
         if (e.OriginalSource != Scroller) return;
+        if (pendingResume != null && Scroller.VerticalOffset == 0 && e.VerticalChange < 0)
+        {
+            resumeItems = pendingResume;
+            pendingResume = null;
+            ShowVideos();
+        }
         if (more == "" || fetching || results == null || Scroller.ScrollableHeight - Scroller.VerticalOffset > CardWidth) return;
         fetching = true;
         var token = scope.Token;

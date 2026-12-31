@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using static MonoTube.Elements;
 
 namespace MonoTube;
@@ -11,6 +10,7 @@ public partial class AccountWindow
 {
     private WrapPanel? resumeGrid;
     private Video[] resumeItems = [];
+    private Video[]? pendingResume;
 
     private async Task Front(Feed data, CancellationToken token)
     {
@@ -47,8 +47,12 @@ public partial class AccountWindow
             cursor = recent.Continuation;
         }
         if (token.IsCancellationRequested) return;
-        resumeItems = candidates.Concat(data.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 98))
+        var recentItems = candidates.Concat(data.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 98))
             .DistinctBy(v => v.Id).ToArray();
+        // History may arrive after the user has already left the first row.
+        // Do not insert a row above the moving viewport or remove its duplicates.
+        if (Scroller.VerticalOffset > 0 || wheelClock.IsRunning) pendingResume = recentItems;
+        else resumeItems = recentItems;
         var previousLayout = (Width: -1d, Columns: 0);
         Responsive(() =>
         {
@@ -74,9 +78,8 @@ public partial class AccountWindow
     {
         if (knownTitles.Count < 200 && !knownTitles.Contains(item.Title)) knownTitles.Add(item.Title);
         bool home = route.Kind == "home" || route.Library || related;
-        var transform = new ScaleTransform();
         var card = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent, Focusable = true };
-        var preview = new Grid { RenderTransform = transform, RenderTransformOrigin = new Point(.5, .5) };
+        var preview = new Grid();
         var thumb = Block("Surface");
         if (related) thumb.CornerRadius = new CornerRadius(8);
         preview.Children.Add(thumb);
@@ -133,6 +136,7 @@ public partial class AccountWindow
         };
         title.MouseEnter += (_, _) =>
         {
+            if (wheelClock.IsRunning) return;
             var text = Label(item.Title);
             text.FontSize = title.FontSize;
             text.FontWeight = title.FontWeight;
@@ -207,16 +211,12 @@ public partial class AccountWindow
         }
         if (transient || related) SizeCard();
         else Responsive(SizeCard);
-        void Zoom(bool hover)
+        void Highlight(bool hover)
         {
             preview.Effect = hover ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 36, Opacity = .45, Direction = 270, ShadowDepth = 14 } : null;
             title.Opacity = home || hover ? 1 : .94;
             Panel.SetZIndex(card, hover ? 1 : 0);
             tools.Visibility = hover ? Visibility.Visible : Visibility.Collapsed;
-            var animation = new DoubleAnimation(hover ? D("CardScale") : 1, Theme.Motion("HoverDuration"))
-                { EasingFunction = R<IEasingFunction>("EaseOut") };
-            transform.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
-            transform.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
         }
         CancellationTokenSource? hover = null;
         void StopHover()
@@ -227,13 +227,13 @@ public partial class AccountWindow
         }
         card.MouseEnter += (_, _) =>
         {
-            Zoom(true);
-            if (item.Id == "" || token.IsCancellationRequested) return;
+            Highlight(true);
+            if (wheelClock.IsRunning || item.Id == "" || token.IsCancellationRequested) return;
             StopHover();
             hover = CancellationTokenSource.CreateLinkedTokenSource(token);
             _ = PlayerResolver.Preload(item.Id, prefs.Quality, hover.Token);
         };
-        card.MouseLeave += (_, _) => { Zoom(false); StopHover(); };
+        card.MouseLeave += (_, _) => { Highlight(false); StopHover(); };
         card.Unloaded += (_, _) => StopHover();
         card.MouseLeftButtonUp += (_, e) => { if (!e.Handled && !tools.IsMouseOver && e.OriginalSource is not Button) { e.Handled = true; Open(item); } };
         card.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.OriginalSource == card) Open(item); };
