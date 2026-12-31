@@ -28,7 +28,7 @@ internal static class Elements
     internal static Button ButtonFor(string title, Action action, string style = "GhostButton", string? icon = null)
     {
         var button = new Button { Style = R<Style>(style), Content = title, Cursor = Cursors.Hand };
-        if (icon != null) Theme.SetIcon(button, icon);
+        if (icon != null) Theme.UseIcon(button, icon);
         button.Click += (_, _) => action();
         return button;
     }
@@ -84,6 +84,7 @@ public partial class AccountWindow : Window
     public AccountWindow()
     {
         Theme.Apply(prefs.Theme);
+        Theme.Accent(prefs.Accent);
         InitializeComponent();
         SourceInitialized += (_, _) => ((System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this)).AddHook(MaximizeBounds);
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
@@ -96,7 +97,7 @@ public partial class AccountWindow : Window
         SizeChanged += (_, _) => UpdateSize();
         StateChanged += (_, _) =>
         {
-            MaximizeButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+            Theme.UseIcon(MaximizeButton, WindowState == WindowState.Maximized ? "square_multiple" : "square");
         };
         Closed += (_, _) =>
         {
@@ -183,8 +184,8 @@ public partial class AccountWindow : Window
         var active = route.Library ? Library : route.Kind == "home" ? Home : route.Kind == "subscriptions" ? Subscriptions : null;
         foreach (Button b in Nav.Children)
         {
-            b.SetResourceReference(ForegroundProperty, b == active ? "Text" : "TextSecondary");
-            b.SetResourceReference(BackgroundProperty, b == active ? "Secondary" : "TransparentBrush");
+            b.SetResourceReference(ForegroundProperty, b == active ? "OnPrimary" : "TextSecondary");
+            b.SetResourceReference(BackgroundProperty, b == active ? "Primary" : "TransparentBrush");
         }
     }
 
@@ -198,7 +199,7 @@ public partial class AccountWindow : Window
     private void Maximize(object sender, RoutedEventArgs e) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void Exit(object sender, RoutedEventArgs e) => Close();
-    private void NavigateClick(object sender, RoutedEventArgs e) => Go(new((string)((Button)sender).Tag));
+    private void NavigateClick(object sender, RoutedEventArgs e) => Go(new(((Button)sender).Tag is "brand" ? "home" : (string)((Button)sender).Tag));
     private void SettingsClick(object sender, RoutedEventArgs e) => Go(new("settings"));
     private void AccountClick(object sender, RoutedEventArgs e)
     {

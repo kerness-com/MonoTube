@@ -69,8 +69,9 @@ public partial class AccountWindow
         };
         foreach (int direction in new[] { -1, 1 })
         {
-            var arrow = ButtonFor(direction < 0 ? "\uE76B" : "\uE76C",
+            var arrow = ButtonFor("",
                 () => scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset + direction * scroll.ViewportWidth), "IconButton");
+            Theme.UseIcon(arrow, direction < 0 ? "chevron_left" : "chevron_right");
             arrow.HorizontalAlignment = direction < 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             arrow.Background = R<Brush>("TimeBg");
             arrow.Foreground = R<Brush>("White");
@@ -100,7 +101,7 @@ public partial class AccountWindow
         if (knownTitles.Count < 200 && !knownTitles.Contains(item.Title)) knownTitles.Add(item.Title);
         var transform = new ScaleTransform();
         var card = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent, Focusable = true,
-            RenderTransform = transform, RenderTransformOrigin = new Point(.5, .5), ToolTip = item.Title };
+            RenderTransform = transform, RenderTransformOrigin = new Point(.5, .5) };
         var preview = new Grid();
         var thumb = Block("Surface");
         preview.Children.Add(thumb);
@@ -216,7 +217,8 @@ public partial class AccountWindow
             catch { Notify("Не удалось скопировать ссылку."); }
         });
         card.ContextMenu = menu;
-        var options = ButtonFor("\uE712", () => { menu.PlacementTarget = card; menu.IsOpen = true; }, "IconButton");
+        var options = ButtonFor("", () => { menu.PlacementTarget = card; menu.IsOpen = true; }, "IconButton");
+        Theme.UseIcon(options, "more_vertical");
         options.ToolTip = "Меню";
         options.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(options, Dock.Right);

@@ -1,7 +1,7 @@
 <UserControl x:Class="MonoTube.PlayerView" x:ClassModifier="internal"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+    xmlns:local="clr-namespace:MonoTube" xmlns:sys="clr-namespace:System;assembly=mscorlib"
     FontFamily="{StaticResource UiFont}" FontSize="{StaticResource BodySize}" ClipToBounds="True">
     <UserControl.Resources>
         <ResourceDictionary>
@@ -77,11 +77,11 @@
                 <Ellipse x:Name="Thumb" Style="{StaticResource Knob}"/>
             </Grid>
             <DockPanel Grid.Row="1" LastChildFill="False">
-                <Button x:Name="Play" Style="{StaticResource Tool}" Content="&#xE768;" ToolTip="Воспроизвести (K)"/>
-                <Button x:Name="Back" Style="{StaticResource LabelTool}" Width="{StaticResource BarHeight}" Content="−10" ToolTip="Назад на 10 с (J)"/>
-                <Button x:Name="Forward" Style="{StaticResource LabelTool}" Width="{StaticResource BarHeight}" Content="+10" ToolTip="Вперёд на 10 с (L)"/>
+                <Button x:Name="Play" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.play}" ToolTip="Воспроизвести (K)"/>
+                <Button x:Name="Back" Style="{StaticResource LabelTool}" Width="{StaticResource BarHeight}" local:Theme.Icon="{StaticResource Icon.skip_back_10}" ToolTip="Назад на 10 с (J)"/>
+                <Button x:Name="Forward" Style="{StaticResource LabelTool}" Width="{StaticResource BarHeight}" local:Theme.Icon="{StaticResource Icon.skip_forward_10}" ToolTip="Вперёд на 10 с (L)"/>
                 <StackPanel x:Name="Sound" Orientation="Horizontal" Background="{StaticResource TransparentBrush}">
-                    <Button x:Name="Mute" Style="{StaticResource Tool}" Content="&#xE767;" ToolTip="Звук (M)"/>
+                    <Button x:Name="Mute" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.speaker_2}" ToolTip="Звук (M)"/>
                     <Grid x:Name="SliderHost" Width="0" ClipToBounds="True">
                         <Grid x:Name="Volume" Width="{StaticResource VolumeWidth}" HorizontalAlignment="Left"
                               Background="{StaticResource TransparentBrush}" Margin="{StaticResource TrackPadding}" Cursor="Hand">
@@ -93,11 +93,11 @@
                     </Grid>
                 </StackPanel>
                 <TextBlock x:Name="Clock" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="{StaticResource TrackPadding}"/>
-                <Button x:Name="Fullscreen" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="&#xE740;" ToolTip="Во весь экран (F)"/>
-                <Button x:Name="Mini" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="&#xEE49;" ToolTip="Мини-плеер (I)"/>
+                <Button x:Name="Fullscreen" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.full_screen_maximize}" ToolTip="Во весь экран (F)"/>
+                <Button x:Name="Mini" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.picture_in_picture}" ToolTip="Мини-плеер (I)"/>
                 <Button x:Name="Quality" DockPanel.Dock="Right" Style="{StaticResource LabelTool}" ToolTip="Качество"/>
                 <Button x:Name="Rate" DockPanel.Dock="Right" Style="{StaticResource LabelTool}" ToolTip="Скорость (&lt; &gt;)"/>
-                <Button x:Name="Captions" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="&#xE7F0;" ToolTip="Субтитры (C)"/>
+                <Button x:Name="Captions" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.closed_caption}" ToolTip="Субтитры (C)"/>
             </DockPanel>
         </Grid>
         <Grid x:Name="Compact" Visibility="Collapsed" Margin="{StaticResource MiniPadding}">
@@ -105,9 +105,9 @@
                 Background="{StaticResource Scrim}" Style="{StaticResource Tool}" ToolTip="Пауза (K)"/>
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
                 <Button x:Name="Restore" Style="{StaticResource Tool}" Background="{StaticResource Scrim}"
-                        Content="&#xEE48;" ToolTip="Вернуться (I)"/>
+                        local:Theme.Icon="{StaticResource Icon.picture_in_picture_exit}" ToolTip="Вернуться (I)"/>
                 <Button x:Name="Dismiss" Style="{StaticResource Tool}" Background="{StaticResource Scrim}"
-                        Content="&#xE711;" ToolTip="Закрыть"/>
+                        local:Theme.Icon="{StaticResource Icon.dismiss}" ToolTip="Закрыть"/>
             </StackPanel>
         </Grid>
         <Border x:Name="Preview" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False"

@@ -10,7 +10,7 @@
  <Grid x:Name="Root" Background="{DynamicResource Bg}">
   <Grid x:Name="SignIn">
    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="{StaticResource FormWidth}">
-    <Path Fill="{DynamicResource Text}" Stretch="Uniform" Data="M0,6 Q0,0 6,0 H42 Q48,0 48,6 V30 Q48,36 42,36 H6 Q0,36 0,30 Z M19,10 V26 L32,18 Z" Width="{StaticResource LogoSize}" Height="{StaticResource LogoSize}" HorizontalAlignment="Center"/>
+    <Path Fill="{DynamicResource Primary}" Stretch="Uniform" Data="{StaticResource Icon.brand}" Width="{StaticResource LogoSize}" Height="{StaticResource LogoSize}" HorizontalAlignment="Center"/>
     <TextBlock HorizontalAlignment="Center" Style="{StaticResource H1}" Margin="{StaticResource Top24}" Text="MonoTube"/>
     <TextBlock HorizontalAlignment="Center" Style="{StaticResource Body}" Foreground="{DynamicResource TextSecondary}" Margin="{StaticResource Top8}" Text="Войдите в аккаунт YouTube"/>
     <Button x:Name="Login" Content="Войти" Margin="{StaticResource Top32}" Style="{StaticResource PrimaryButton}" Click="SignInClick"/>
@@ -24,12 +24,12 @@
    <Border x:Name="Solid" Background="{DynamicResource Bg}"/>
    <DockPanel LastChildFill="True">
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-     <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" ToolTip="Свернуть" Click="Minimize"/>
-     <Button Style="{StaticResource ChromeButton}" x:Name="MaximizeButton" Content="&#xE922;" ToolTip="Развернуть" Click="Maximize"/>
-     <Button Style="{StaticResource ChromeButton}" Content="&#xE8BB;" ToolTip="Закрыть" Click="Exit"/>
+     <Button Style="{StaticResource ChromeButton}" local:Theme.Icon="{StaticResource Icon.subtract}" ToolTip="Свернуть" Click="Minimize"/>
+     <Button Style="{StaticResource ChromeButton}" x:Name="MaximizeButton" local:Theme.Icon="{StaticResource Icon.square}" ToolTip="Развернуть" Click="Maximize"/>
+     <Button Style="{StaticResource ChromeButton}" local:Theme.Icon="{StaticResource Icon.dismiss}" ToolTip="Закрыть" Click="Exit"/>
     </StackPanel>
     <Border x:Name="Brand" DockPanel.Dock="Left" Margin="{DynamicResource PageMargin}">
-     <TextBlock Text="MonoTube" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+     <Button Style="{StaticResource GhostButton}" Padding="0" FontWeight="Bold" FontSize="21" Content="MonoTube" Tag="brand" Click="NavigateClick" local:Theme.Icon="{StaticResource Icon.brand}" />
     </Border>
     <StackPanel x:Name="Nav" Orientation="Horizontal" DockPanel.Dock="Left">
      <Button x:Name="Home" Content="Главная" Tag="home" Style="{StaticResource NavigationButton}" Click="NavigateClick"/>
@@ -37,7 +37,7 @@
      <Button x:Name="Library" Content="Библиотека" Tag="history" Style="{StaticResource NavigationButton}" Click="NavigateClick"/>
     </StackPanel>
     <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource End16}">
-     <Button Content="&#xE713;" Style="{StaticResource IconButton}" ToolTip="Настройки" Click="SettingsClick"/>
+     <Button local:Theme.Icon="{StaticResource Icon.settings}" Style="{StaticResource IconButton}" ToolTip="Настройки" Click="SettingsClick"/>
      <Button x:Name="Profile" Style="{StaticResource IconButton}" ToolTip="Аккаунт" Click="AccountClick">
       <Ellipse x:Name="Avatar" Width="{StaticResource AvatarSize}" Height="{StaticResource AvatarSize}" Fill="{DynamicResource TextMuted}"/>
      </Button>
@@ -50,7 +50,7 @@
        </Border>
       </Popup>
 
-     <Button Content="&#xE721;" Style="{StaticResource IconButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick" HorizontalAlignment="Right"/>
+     <Button local:Theme.Icon="{StaticResource Icon.search}" Style="{StaticResource IconButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick" HorizontalAlignment="Right"/>
     </Grid>
    </DockPanel>
   </Grid>

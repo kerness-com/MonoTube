@@ -47,6 +47,16 @@ public partial class AccountWindow
         Row("Тема", Choice(["Dark", "Oled", "Light"], prefs.Theme,
             x => x == "Light" ? "Светлая" : x == "Oled" ? "OLED" : "Тёмная",
             x => { prefs.Theme = x; Theme.Apply(x); }));
+        var colors = Line();
+        foreach (string hex in Theme.Accents)
+        {
+            var choice = ButtonFor("", () => { prefs.Accent = hex; Theme.Accent(hex); prefs.Save(); }, "IconButton");
+            choice.Content = new System.Windows.Shapes.Ellipse { Width = 26, Height = 26,
+                Fill = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(hex)!,
+                Stroke = System.Windows.Media.Brushes.Gray };
+            colors.Children.Add(choice);
+        }
+        Row("Акцент", colors);
         Section("Воспроизведение");
         Row("Качество", Choice([0, 360, 480, 720, 1080, 1440, 2160], prefs.Quality,
             x => x == 0 ? "Авто" : x + "p", x => prefs.Quality = x));

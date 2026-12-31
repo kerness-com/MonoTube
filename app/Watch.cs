@@ -97,7 +97,7 @@ public partial class AccountWindow
         AddAction(toolbar, "Нравится", "like", item.Id);
         AddAction(toolbar, "Не нравится", "dislike", item.Id);
         AddAction(toolbar, "Смотреть позже", "saveLater", item.Id);
-        toolbar.Children.Add(ButtonFor("Мини-плеер", ToggleMini, icon: "\uE8A7"));
+        toolbar.Children.Add(ButtonFor("Мини-плеер", ToggleMini, icon: "picture_in_picture"));
         var controls = new WrapPanel();
         controls.Children.Add(channel);
         controls.Children.Add(toolbar);

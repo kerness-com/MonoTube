@@ -11,4 +11,5 @@
     <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Secondary" Color="#1F000000"/>
     <SolidColorBrush x:Key="PrimaryHover" Color="#14FFFFFF"/>
+<SolidColorBrush x:Key="Surface2" Color="#F0F2F7"/>
 </ResourceDictionary>

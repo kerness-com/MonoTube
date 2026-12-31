@@ -7,6 +7,16 @@ namespace MonoTube;
 
 public static class Theme
 {
+    internal static readonly string[] Accents = ["#4DA3FF", "#E3B866", "#3CCB8A", "#E5484D", "#FFFFFF"];
+
+    internal static void Accent(string color)
+    {
+        if (!Accents.Contains(color)) color = Accents[0];
+        var resources = Application.Current.Resources;
+        resources["Primary"] = new System.Windows.Media.BrushConverter().ConvertFromString(color);
+        resources["OnPrimary"] = System.Windows.Media.Brushes.Black;
+    }
+
     public static void Apply(string name)
     {
         var palette = name?.ToLowerInvariant() switch
@@ -29,10 +39,11 @@ public static class Theme
         Motion((int)((Duration)Application.Current.FindResource(key)).TimeSpan.TotalMilliseconds);
 
     public static readonly DependencyProperty IconProperty =
-        DependencyProperty.RegisterAttached("Icon", typeof(string), typeof(Theme));
+        DependencyProperty.RegisterAttached("Icon", typeof(System.Windows.Media.Geometry), typeof(Theme));
 
-    public static string? GetIcon(DependencyObject target) => (string?)target.GetValue(IconProperty);
-    public static void SetIcon(DependencyObject target, string? value) => target.SetValue(IconProperty, value);
+    public static System.Windows.Media.Geometry? GetIcon(DependencyObject target) => (System.Windows.Media.Geometry?)target.GetValue(IconProperty);
+    public static void SetIcon(DependencyObject target, System.Windows.Media.Geometry? value) => target.SetValue(IconProperty, value);
+    public static void UseIcon(FrameworkElement target, string name) => target.SetResourceReference(IconProperty, "Icon." + name);
 
     public static readonly DependencyProperty HoverProperty = DependencyProperty.RegisterAttached(
         "Hover", typeof(bool), typeof(Theme), new PropertyMetadata(false, OnHoverChanged));

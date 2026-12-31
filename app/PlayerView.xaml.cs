@@ -40,7 +40,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         set
         {
             fullscreen = value;
-            Fullscreen.Content = value ? "\uE73F" : "\uE740";
+            Theme.UseIcon(Fullscreen, value ? "full_screen_minimize" : "full_screen_maximize");
             Fullscreen.ToolTip = value ? "Выйти из полноэкранного режима (Esc)" : "Во весь экран (F)";
             Reveal();
         }
@@ -411,7 +411,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void UpdateButtons()
     {
-        MiniPlay.Content = Play.Content = ended ? "\uE72C" : paused ? "\uE768" : "\uE769";
+        foreach (var b in new[] { MiniPlay, Play }) Theme.UseIcon(b, ended ? "arrow_sync" : paused ? "play" : "pause");
         MiniPlay.ToolTip = Play.ToolTip = ended ? "Смотреть снова" : paused ? "Воспроизвести (K)" : "Пауза (K)";
         Rate.Content = SpeedText(speed);
         Quality.Content = QualityText(quality);
@@ -433,7 +433,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         volume = Math.Clamp(value, 0, 100);
         muted = mute || volume == 0;
         engine?.Command("set", "volume", PlayerEngine.Number(muted ? 0 : volume));
-        Mute.Content = muted ? "\uE74F" : "\uE767";
+        Theme.UseIcon(Mute, muted ? "speaker_mute" : "speaker_2");
         Level.Width = muted ? 0 : Volume.Width * volume / 100;
         VolumeThumb.RenderTransform = new TranslateTransform(Level.Width - VolumeThumb.Width / 2, 0);
     }

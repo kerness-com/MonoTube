@@ -10,6 +10,7 @@ internal sealed class Preferences
     private static readonly string FileName = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "MonoTube-v2", "preferences.json");
     public string Theme { get; set; } = "Dark";
+    public string Accent { get; set; } = "#4DA3FF";
     public double Speed { get; set; } = 1;
     public int Quality { get; set; }
     public bool AutoPlay { get; set; }
