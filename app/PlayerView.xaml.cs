@@ -9,7 +9,7 @@ namespace MonoTube;
 
 internal sealed partial class PlayerView : UserControl, IDisposable
 {
-    public event Action? ToggleFullScreen, ToggleMini, CloseMini, Ended, MediaReady;
+    public event Action? ToggleFullScreen, ToggleTheater, ToggleMini, CloseMini, Ended, MediaReady;
     public event Action? PlaybackInterrupted;
     public event Action<double, double>? PositionChanged;
     public event Action<string>? Failed;
@@ -43,6 +43,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         set
         {
             fullscreen = value;
+            Theater.Visibility = VisibleIf(!value);
             Theme.SetIcon(Fullscreen, Geometry.Parse(value ? "M4 9h5V4M15 4v5h5M20 15h-5v5M9 20v-5H4" : "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"));
             Shade.CornerRadius = value ? default : new CornerRadius(0,0,12,12);
             Fullscreen.ToolTip = value ? "Выйти из полноэкранного режима (Esc)" : "Во весь экран (F)";
@@ -72,8 +73,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Track.SizeChanged += (_, _) => { DrawProgress(); DrawMarks(); };
         Play.Click += (_, _) => TogglePause();
         MiniPlay.Click += (_, _) => TogglePause();
-        Back.Click += (_, _) => Seek(position - 10);
-        Forward.Click += (_, _) => Seek(position + 10);
+        Theater.Click += (_, _) => ToggleTheater?.Invoke();
         Mute.Click += (_, _) => SetVolume(volume == 0 ? 50 : volume, !muted && volume > 0);
         Sound.MouseEnter += (_, _) => SlideVolume(true);
         Sound.MouseLeave += (_, _) => SlideVolume(false);
@@ -113,7 +113,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Undo.Click += (_, _) => { Undo.Visibility = Visibility.Collapsed; Seek(undoPosition, true); if (paused) TogglePause(); };
         if (SystemParameters.ClientAreaAnimation)
             ((RotateTransform)Spinner.RenderTransform).BeginAnimation(RotateTransform.AngleProperty,
-                new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever });
+                new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(800)) { RepeatBehavior = RepeatBehavior.Forever });
         SetVolume(volume, false);
         UpdateButtons();
     }
@@ -399,6 +399,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             case Key.Up: SetVolume(volume + 5, false); break;
             case Key.Down: SetVolume(volume - 5, false); break;
             case Key.M: SetVolume(volume == 0 ? 50 : volume, !muted && volume > 0); break;
+            case Key.T when !fullscreen && !mini: ToggleTheater?.Invoke(); break;
             case Key.F: ToggleFullScreen?.Invoke(); break;
             case Key.I: ToggleMini?.Invoke(); break;
             case Key.C: ToggleCaptions(); break;
@@ -423,7 +424,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     private void UpdateVisibility()
     {
         bool failed = Failure.Visibility == Visibility.Visible;
-        bool show = mini || paused || failed || scrubbing || Volume.IsMouseCaptured || menu?.IsOpen == true
+        bool show = mini || paused || failed || scrubbing || Bar.IsMouseOver || Volume.IsMouseCaptured || menu?.IsOpen == true
             || Environment.TickCount64 - lastInput < 2500;
         Cursor = show ? null : Cursors.None;
         Bar.Visibility = VisibleIf(!mini && show && !failed);
@@ -497,11 +498,8 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             || Undo.Visibility == Visibility.Visible;
         if (showControls && visible > 0 && visible >= Math.Min(ActualHeight, ActualBarHeight()))
         {
-            // The layered window covers just the controls, with extra room only
-            // while a storyboard is visible. During playback it closes entirely.
-            double height = mini ? ActualHeight : Shade.Height;
-            if (Preview.Visibility == Visibility.Visible)
-                height = Math.Max(height, ActualBarHeight() + Still.Width * 9 / 16 + PreviewTime.ActualHeight + 16);
+            // Reserve preview space before hover so the native popup stays still.
+            double height = mini ? ActualHeight : Math.Max(Shade.Height, 204);
             Overlay.Width = ActualWidth;
             Overlay.Height = Math.Min(visible, height);
             ToolsPopup.VerticalOffset = ActualHeight - Overlay.Height;
@@ -563,7 +561,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     {
         menu = new ContextMenu
         {
-            PlacementTarget = owner, Placement = System.Windows.Controls.Primitives.PlacementMode.Top,
+            Width = 280, MaxHeight = Math.Max(160, ActualHeight - 80), PlacementTarget = owner, Placement = System.Windows.Controls.Primitives.PlacementMode.Top,
             Background = (Brush)FindResource("Surface"), Foreground = (Brush)FindResource("Text"),
             BorderBrush = (Brush)FindResource("BorderBrush")
         };

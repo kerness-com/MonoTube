@@ -16,6 +16,7 @@ public partial class AccountWindow
     private Grid? viewport;
     private Window? mini;
     private bool fullScreen;
+    private Action? toggleTheater;
     private WindowState previousState;
     private ResizeMode previousResize;
     private Video? playing;
@@ -28,7 +29,14 @@ public partial class AccountWindow
         columns.ColumnDefinitions.Add(new());
         columns.ColumnDefinitions.Add(new() { Width = new GridLength(384) });
         var main = new StackPanel();
-        var side = new StackPanel { Width = 360, Margin = Gap(left: 24) };
+        columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        columns.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        var side = new StackPanel();
+        var relatedTitle = Label("Похожие", "H2");
+        relatedTitle.Margin = Gap(bottom: 16);
+        side.Children.Add(relatedTitle);
+        var relatedGrid = new WrapPanel();
+        side.Children.Add(relatedGrid);
         Grid.SetColumn(side, 1);
         columns.Children.Add(main);
         columns.Children.Add(side);
@@ -41,12 +49,28 @@ public partial class AccountWindow
         surround.Children.Add(frame);
         main.Children.Add(surround);
         viewport = frame;
-        Responsive(() =>
+        bool wide = false;
+        void LayoutVideo()
         {
-            double width = Math.Max(0, Root.ActualWidth - 96 - 384);
-            frame.Height = width * 9 / 16;
+            double sidebar = wide ? 0 : 384;
+            columns.ColumnDefinitions[1].Width = new GridLength(sidebar);
+            Grid.SetRow(side, wide ? 1 : 0);
+            Grid.SetColumn(side, wide ? 0 : 1);
+            relatedTitle.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+            side.Margin = wide ? Gap(top: 24, right: -16) : Gap(left: 24);
+            relatedGrid.ItemWidth = wide ? 376 : 360;
+            double width = Math.Max(0, Root.ActualWidth - 96 - sidebar);
+            frame.Height = wide ? Math.Max(1, Root.ActualHeight - 160) : width * 9 / 16;
             frame.Clip = new RectangleGeometry(new Rect(0,0,width,frame.Height),12,12);
-        });
+        }
+        Responsive(LayoutVideo);
+        toggleTheater = () =>
+        {
+            if (token.IsCancellationRequested || fullScreen || mini != null) return;
+            wide = !wide;
+            LayoutVideo();
+            Scroller.ScrollToTop();
+        };
         if (restoring && player != null)
         {
             restoring = false;
@@ -211,7 +235,7 @@ public partial class AccountWindow
         {
             var card = Card(video, related: true);
             card.Margin = Gap(bottom: 12);
-            side.Children.Add(card);
+            relatedGrid.Children.Add(card);
         }
     }
 
@@ -309,6 +333,7 @@ public partial class AccountWindow
         view.PlaybackInterrupted += () => { lastPosition = null; elapsed = 0; };
         view.ToggleFullScreen += FullScreen;
         view.ToggleMini += ToggleMini;
+        view.ToggleTheater += () => toggleTheater?.Invoke();
         view.CloseMini += StopPlayer;
         view.Failed += message => { if (player == view) Notify(message); };
         view.Ended += () =>

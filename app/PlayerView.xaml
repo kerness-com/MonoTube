@@ -85,8 +85,6 @@
             </Grid>
             <DockPanel Grid.Row="1" LastChildFill="False" Margin="-4,0">
                 <Button x:Name="Play" Tag="play" Style="{StaticResource Tool}" local:Theme.Icon="M7 5l12 7-12 7z" ToolTip="Воспроизвести (K)"/>
-                <Button x:Name="Back" Style="{StaticResource Tool}" Width="{StaticResource BarHeight}" local:Theme.Icon="M5 5v5h5M5.5 10A7 7 0 1 1 5 14" ToolTip="Назад на 10 с (J)"/>
-                <Button x:Name="Forward" Style="{StaticResource Tool}" Width="{StaticResource BarHeight}" local:Theme.Icon="M19 5v5h-5M18.5 10a7 7 0 1 0 .5 4" ToolTip="Вперёд на 10 с (L)"/>
                 <StackPanel x:Name="Sound" Orientation="Horizontal" Background="{StaticResource TransparentBrush}">
                     <Button x:Name="Mute" Style="{StaticResource Tool}" local:Theme.Icon="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12" ToolTip="Звук (M)"/>
                     <Grid x:Name="SliderHost" Width="0" ClipToBounds="True">
@@ -101,6 +99,7 @@
                 </StackPanel>
                 <TextBlock x:Name="Clock" Typography.NumeralAlignment="Tabular" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="{StaticResource TrackPadding}"/>
                 <Button x:Name="Fullscreen" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" ToolTip="Во весь экран (F)"/>
+                <Button x:Name="Theater" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M2 5H22V19H2Z M2 16H22" ToolTip="Широкий режим (T)"/>
                 <Button x:Name="Mini" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M5 5H19Q21 5 21 7V17Q21 19 19 19H5Q3 19 3 17V7Q3 5 5 5Z M12 12H19V17H12Z" ToolTip="Мини-плеер (I)"/>
                 <Button x:Name="Options" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M4 7h10M18 7h2M4 17h2M10 17h10 M14 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" ToolTip="Настройки плеера"/>
                 <Button x:Name="Captions" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M6 5H18Q21 5 21 8V16Q21 19 18 19H6Q3 19 3 16V8Q3 5 6 5Z M10 10a2.5 2.5 0 1 0 0 4M17 10a2.5 2.5 0 1 0 0 4" ToolTip="Субтитры (C)"/>
@@ -119,7 +118,7 @@
         <Border x:Name="Preview" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False"
                 Background="{StaticResource Scrim}" CornerRadius="{StaticResource CardRadius}" Visibility="Collapsed">
             <StackPanel>
-                <Image x:Name="Still" Width="{StaticResource PreviewWidth}"/>
+                <Image x:Name="Still" Height="90" Width="{StaticResource PreviewWidth}"/>
                 <TextBlock x:Name="PreviewTime" TextAlignment="Center" Style="{StaticResource Caption}" Margin="{StaticResource HoverPadding}"/>
             </StackPanel>
         </Border>
@@ -129,11 +128,12 @@
         </Popup>
         <Popup x:Name="BusyPopup" Placement="Relative" PlacementTarget="{Binding ElementName=Surface}"
                AllowsTransparency="True" StaysOpen="True" IsHitTestVisible="False">
-        <Path x:Name="Spinner" Data="M 20 2 A 18 18 0 1 1 2 20" Width="{StaticResource ButtonHeight}" Height="{StaticResource ButtonHeight}"
-              Stroke="{DynamicResource Primary}" StrokeThickness="{StaticResource TrackSize}" Visibility="Collapsed"
+        <Grid x:Name="Spinner" Width="40" Height="40" Visibility="Collapsed"
               RenderTransformOrigin=".5,.5" IsHitTestVisible="False">
-            <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
-        </Path>
+            <Grid.RenderTransform><RotateTransform/></Grid.RenderTransform>
+            <Ellipse Stroke="#33FFFFFF" StrokeThickness="3"/>
+            <Path Data="M6.92 6.92 A18.5 18.5 0 0 1 33.08 6.92" Stroke="White" StrokeThickness="3"/>
+        </Grid>
         </Popup>
         <StackPanel x:Name="Failure" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock x:Name="Message" Style="{StaticResource Body}" TextAlignment="Center" Margin="{StaticResource HoverPadding}"/>
