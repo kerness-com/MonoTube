@@ -13,6 +13,7 @@ internal sealed class Preferences
     public string Accent { get; set; } = "#F5F6F8";
     public double Speed { get; set; } = 1;
     public int Quality { get; set; }
+    public bool ContinuePlayback { get; set; } = true;
     public bool AutoPlay { get; set; }
     public bool Sponsors { get; set; } = true;
     public Dictionary<string, Mark> Resume { get; set; } = [];

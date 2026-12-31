@@ -343,7 +343,7 @@ public partial class AccountWindow
                 finally { sending = false; }
             }
         };
-        double start = prefs.Resume.TryGetValue(item.Id, out var saved) && saved.Seconds < saved.Duration - 5
+        double start = prefs.ContinuePlayback && prefs.Resume.TryGetValue(item.Id, out var saved) && saved.Seconds < saved.Duration - 5
             ? saved.Seconds : 0;
         _ = Play(view, item.Id, start);
     }

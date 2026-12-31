@@ -10,72 +10,59 @@ public partial class AccountWindow
     {
         var root = Body();
         root.MaxWidth = 892;
-        root.Children.Add(Label("Настройки", "H1"));
-        var layout = new DockPanel { Margin = Gap(top: 24) };
+        var layout = new DockPanel();
         root.Children.Add(layout);
         var sections = new StackPanel { Width = 220, Margin = Gap(right: 32) };
         var content = new StackPanel { MaxWidth = 640 };
         layout.Children.Add(sections);
         layout.Children.Add(content);
+        var groups = new Dictionary<string, Border>();
         StackPanel group = new();
         void Section(string name)
         {
             group = new StackPanel();
             var box = Block("Surface");
-            box.Padding = Gap(16,8,16,8);
+            box.Padding = new Thickness(16);
             box.Child = group;
-            box.Margin = Gap(top: 12, bottom: 24);
-            var title = Label(name, "H2");
-            title.FontSize = 20;
-            content.Children.Add(title);
-            content.Children.Add(box);
-            var nav = ButtonFor(name, () => Scroller.ScrollToVerticalOffset(
-                title.TranslatePoint(default, Page).Y - 16));
-            nav.HorizontalContentAlignment = HorizontalAlignment.Left;
-            nav.Margin = Gap(bottom: 4);
-            sections.Children.Add(nav);
+            var heading = Label(name, "H2");
+            heading.Margin = Gap(bottom: 16);
+            group.Children.Add(heading);
+            groups.Add(name, box);
         }
-        void Row(string name, FrameworkElement input)
+        void Row(string name, FrameworkElement input, string hint = "")
         {
-            var row = new Grid { Height = 52 };
-            string hint = name switch
-            {
-                "Тема" => "Цвет фона и текста",
-                "Акцент" => "Выделение и прогресс просмотра",
-                "Качество" => "Максимальное разрешение видео",
-                "Скорость" => "Темп воспроизведения новых роликов",
-                "Автопродолжение" => "Открывать следующий ролик",
-                "Подсветка" => "Цвет обложки вокруг плеера",
-                "YouTube" => "Завершить сеанс на этом устройстве",
-                _ => "Проверить наличие новой версии"
-            };
+            var row = new DockPanel { MinHeight = 56 };
+            if (group.Children.Count > 1) group.Children.Add(Block("BorderBrush", height: 1));
             var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            label.Children.Add(Label(name));
-            var help = Label(hint, "Caption", "TextSecondary");
-            help.FontSize = 13;
-            label.Children.Add(help);
-            input.HorizontalAlignment = HorizontalAlignment.Right;
+            label.Children.Add(Label(name, "Caption"));
+            if (hint != "")
+            {
+                var help = Label(hint, "Caption", "TextSecondary");
+                help.FontSize = 12;
+                label.Children.Add(help);
+            }
             input.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(label);
+            DockPanel.SetDock(input, Dock.Right);
             row.Children.Add(input);
+            row.Children.Add(label);
             group.Children.Add(row);
         }
         Button Toggle(bool enabled, Action<bool> changed)
         {
             var button = ButtonFor("", () => {}, "GhostButton");
             button.Padding = default;
-            button.Height = 28;
-            var track = Block("Secondary", 44, 26);
-            track.CornerRadius = new CornerRadius(13);
-            var knob = Block("Text", 18, 18, true);
-            knob.Margin = Gap(4,0,4);
+            button.Height = 22;
+            var track = Block("SurfaceHover", 40, 22);
+            track.CornerRadius = new CornerRadius(11);
+            var knob = Block("OnPrimary", 16, 16, true);
+            knob.Margin = new Thickness(3,0,3,0);
             track.Child = knob;
             button.Content = track;
             void Paint()
             {
                 knob.HorizontalAlignment = enabled ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                 knob.SetResourceReference(BackgroundProperty, enabled ? "OnPrimary" : "Text");
-                track.SetResourceReference(BackgroundProperty, enabled ? "Primary" : "Secondary");
+                track.SetResourceReference(BackgroundProperty, enabled ? "Primary" : "SurfaceHover");
             }
             button.Click += (_, _) => { changed(enabled = !enabled); Paint(); prefs.Save(); };
             Paint();
@@ -83,7 +70,7 @@ public partial class AccountWindow
         }
         Button Choice<T>(T[] values, T value, Func<T, string> display, Action<T> changed)
         {
-            var button = ButtonFor(display(value), () => { }, "SecondaryButton");
+            var button = ButtonFor(display(value) + "  ▾", () => { }, "PillButton");
             var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
             button.Click += (_, _) => menu.IsOpen = true;
             menu.SetResourceReference(BackgroundProperty, "Surface");
@@ -91,7 +78,7 @@ public partial class AccountWindow
             foreach (var item in values)
             {
                 var option = new MenuItem { Header = display(item), Padding = Gap(12, 8, 12, 8) };
-                option.Click += (_, _) => { button.Content = display(item); changed(item); prefs.Save(); };
+                option.Click += (_, _) => { button.Content = display(item) + "  ▾"; changed(item); prefs.Save(); };
                 menu.Items.Add(option);
             }
             return button;
@@ -99,7 +86,19 @@ public partial class AccountWindow
         Section("Внешний вид");
         Row("Тема", Choice(["Dark", "Oled", "Light"], prefs.Theme,
             x => x == "Light" ? "Светлая" : x == "Oled" ? "OLED" : "Тёмная",
-            x => { prefs.Theme = x; Theme.Apply(x); }));
+            x => { prefs.Theme = x; Theme.Apply(x); }), "Цвет фона приложения");
+        Row("Подсветка плеера", Toggle(prefs.Glow, x => prefs.Glow = x), "Мягкий свет цвета кадра");
+        Section("Спонсоры");
+        Row("Пропускать автоматически", Toggle(prefs.Sponsors, x => prefs.Sponsors = x), "SponsorBlock, затем анализ субтитров");
+        Row("Ключ Gemini", ButtonFor("Изменить", EditGeminiKey, "PillButton"), "Хранится в Windows Credential Manager");
+        Section("Воспроизведение");
+        Row("Качество", Choice([0, 360, 480, 720, 1080, 1440, 2160], prefs.Quality,
+            x => x == 0 ? "Авто" : x + "p", x => prefs.Quality = x), "Для новых видео");
+        Row("Продолжать с места остановки", Toggle(prefs.ContinuePlayback, x => prefs.ContinuePlayback = x));
+        Section("Дополнительно");
+        Row("Скорость", Choice([.5, .75, 1, 1.25, 1.5, 1.75, 2], prefs.Speed, x => x + "×", x => prefs.Speed = x));
+        Row("Автопродолжение", Toggle(prefs.AutoPlay, x => prefs.AutoPlay = x));
+        Section("Цвет");
         var colors = Line();
         foreach (string hex in Theme.Accents)
         {
@@ -118,17 +117,15 @@ public partial class AccountWindow
             colors.Children.Add(choice);
         }
         Row("Акцент", colors);
-        Row("Подсветка", Toggle(prefs.Glow, x => prefs.Glow = x));
-        Section("Воспроизведение");
-        Row("Качество", Choice([0, 360, 480, 720, 1080, 1440, 2160], prefs.Quality,
-            x => x == 0 ? "Авто" : x + "p", x => prefs.Quality = x));
-        Row("Скорость", Choice([.5, .75, 1, 1.25, 1.5, 1.75, 2], prefs.Speed, x => x + "×", x => prefs.Speed = x));
-        Row("Автопродолжение", Toggle(prefs.AutoPlay, x => prefs.AutoPlay = x));
-        SponsorSettings(Section, Row);
+        Section("Горячие клавиши");
+        Row("Поиск", Label("Ctrl + K", "Caption"));
+        Row("Воспроизведение и пауза", Label("K", "Caption"));
+        Row("Назад и вперёд на 10 секунд", Label("J / L", "Caption"));
+        Row("Полный экран", Label("F", "Caption"));
+        Row("Мини-плеер", Label("I", "Caption"));
         Section("Аккаунт");
-        Row("YouTube", ButtonFor("Выйти", SignOut, "SecondaryButton"));
-        Section("Обновления");
-        var update = ButtonFor("Обновить", () => { }, "SecondaryButton");
+        Row("YouTube", ButtonFor("Выйти", SignOut, "PillButton"));
+        var update = ButtonFor("Обновить", () => { }, "PillButton");
         update.Click += async (_, _) =>
         {
             update.IsEnabled = false;
@@ -149,6 +146,37 @@ public partial class AccountWindow
             finally { update.IsEnabled = true; }
         };
         Row("yt-dlp", update);
+        void SelectSection(string selected, params string[] names)
+        {
+            foreach (Button button in sections.Children)
+            {
+                bool active = Equals(button.Content, selected);
+                button.SetResourceReference(BackgroundProperty, active ? "Surface2" : "TransparentBrush");
+                button.SetResourceReference(ForegroundProperty, active ? "Text" : "TextSecondary");
+            }
+            content.Children.Clear();
+            foreach (var name in names)
+            {
+                var box = groups[name];
+                box.Margin = Gap(top: content.Children.Count == 0 ? 0 : 16);
+                content.Children.Add(box);
+            }
+            Scroller.ScrollToTop();
+        }
+        foreach (string name in new[] { "Внешний вид", "Воспроизведение", "Спонсоры", "Горячие клавиши", "Аккаунт" })
+        {
+            var nav = ButtonFor(name, () =>
+            {
+                if (name == "Внешний вид") SelectSection(name, name, "Спонсоры", "Воспроизведение", "Цвет");
+                else if (name == "Воспроизведение") SelectSection(name, name, "Дополнительно");
+                else SelectSection(name, name);
+            });
+            nav.HorizontalContentAlignment = HorizontalAlignment.Left;
+            nav.Padding = new Thickness(14, 0, 14, 0);
+            nav.FontSize = 14;
+            sections.Children.Add(nav);
+        }
+        SelectSection("Внешний вид", "Внешний вид", "Спонсоры", "Воспроизведение");
     }
 
     private async void SignOut()
@@ -178,7 +206,6 @@ public partial class AccountWindow
         }
     }
 
-    partial void SponsorSettings(Action<string> section, Action<string, FrameworkElement> row);
     partial void CardActions(Video item, FrameworkElement card, Action<string, Action, string?> add);
     partial void HeroActions(Panel buttons, Video item);
     partial void ChannelAction(Panel buttons, string channel, Feed data);

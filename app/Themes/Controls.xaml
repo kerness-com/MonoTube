@@ -209,6 +209,9 @@
         <Setter Property="Background" Value="{DynamicResource Surface2}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
     </Style>
+    <Style x:Key="PillButton" TargetType="Button" BasedOn="{StaticResource HomeChip}">
+        <Setter Property="Height" Value="36"/>
+    </Style>
     <Style x:Key="ActiveChip" TargetType="Button" BasedOn="{StaticResource HomeChip}">
         <Setter Property="Background" Value="{DynamicResource Primary}"/>
         <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
