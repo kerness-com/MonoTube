@@ -60,7 +60,7 @@ public partial class AccountWindow
     private Video[] resumeItems = [];
     private Video[]? pendingResume;
 
-    private async Task Front(Feed data, CancellationToken token)
+    private async Task Front(Feed data, CancellationToken token, bool preview = false)
     {
         var body = new StackPanel { Margin = new Thickness(48, 8, 48, 48) };
         Page.Children.Add(body);
@@ -100,7 +100,8 @@ public partial class AccountWindow
         body.Children.Add(Heading("Для вас"));
         results = HomeGrid();
         body.Children.Add(results);
-        Append(data);
+        Append(preview ? data with { Continuation = "" } : data);
+        if (preview) return;
         prefs.FeedCache = System.Text.Json.JsonSerializer.Serialize(data);
         prefs.Save();
         var candidates = new List<Video>();

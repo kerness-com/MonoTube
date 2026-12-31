@@ -332,6 +332,21 @@ public partial class AccountWindow : Window
         Go(new("search", text));
     }
 
+    private void ResetFeed()
+    {
+        fetching = false;
+        more = "";
+        results = null;
+        liveGrid = null;
+        resumeGrid = null;
+        resumeItems = [];
+        pendingResume = null;
+        displayed.Clear();
+        feedCards.Clear();
+        loadedVideos.Clear();
+        resize.Clear();
+    }
+
     private async void Go(Route next, bool remember = true)
     {
         if (!loggedIn) return;
@@ -345,18 +360,8 @@ public partial class AccountWindow : Window
         scope.Dispose();
         scope = new();
         var token = scope.Token;
-        fetching = false;
-        more = "";
-        results = null;
-        liveGrid = null;
-        resumeGrid = null;
-        resumeItems = [];
-        pendingResume = null;
-        displayed.Clear();
-        feedCards.Clear();
-        loadedVideos.Clear();
         filter = 0;
-        resize.Clear();
+        ResetFeed();
         Page.Children.Clear();
         StopWheel();
         Scroller.ScrollToTop();
@@ -383,7 +388,7 @@ public partial class AccountWindow : Window
                     if (cached != null)
                     {
                         Page.Children.Clear();
-                        await Front(cached, token);
+                        await Front(cached, token, preview: true);
                     }
                 }
                 catch { prefs.FeedCache = ""; }
@@ -391,7 +396,12 @@ public partial class AccountWindow : Window
             var data = await Catalog.Get(next.Kind, next.Id, token: token);
             if (token.IsCancellationRequested) return;
             Page.Children.Clear();
-            if (home) await Front(data, token);
+            if (home)
+            {
+                // Cached cards still belong to the previous WPF grid.
+                ResetFeed();
+                await Front(data, token);
+            }
             else
             {
                 var body = Body();
@@ -423,6 +433,7 @@ public partial class AccountWindow : Window
         {
             if (token.IsCancellationRequested) return;
             Page.Children.Clear();
+            CrashLog.Write($"page {next.Kind}", ex);
             resize.Clear();
             Page.Margin = R<Thickness>("HeaderInset");
             var body = Body();
