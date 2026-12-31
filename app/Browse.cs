@@ -65,27 +65,6 @@ public partial class AccountWindow
         var body = new StackPanel { Margin = new Thickness(48, 8, 48, 48) };
         Page.Children.Add(body);
         Filters(body);
-        var favorite = new StackPanel { Margin = Gap(bottom: 32) };
-        favorite.Children.Add(Heading("Новое от любимых каналов"));
-        var favoriteGrid = HomeGrid();
-        var favoriteItems = data.Items
-            .Where(v => v.Id.Length > 0)
-            .GroupBy(v => v.ChannelId == "" ? v.Channel : v.ChannelId)
-            .OrderByDescending(g => g.Count())
-            .SelectMany(g => g.Take(1))
-            .Take(HomeColumns)
-            .ToArray();
-        foreach (var video in favoriteItems)
-        {
-            var card = Card(video);
-            card.Margin = Gap(right: 16, bottom: 32);
-            favoriteGrid.Children.Add(card);
-        }
-        if (favoriteItems.Length > 0)
-        {
-            favorite.Children.Add(favoriteGrid);
-            body.Children.Add(favorite);
-        }
         TextBlock Heading(string text)
         {
             var label = Label(text, "H2");
