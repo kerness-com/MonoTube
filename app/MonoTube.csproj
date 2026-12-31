@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="MonoTube64.png;MonoTube256.png" />
+    <Resource Include="../MonoTube logo.png" Link="MonoTube logo.png" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <Content Include="../.tools/resolver-314/**/*" Link="resolver/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="resolver.py" Link="resolver/resolver.py" CopyToOutputDirectory="PreserveNewest" />
