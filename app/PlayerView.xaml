@@ -9,14 +9,14 @@
                 <ResourceDictionary Source="Themes/Dark.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <SolidColorBrush x:Key="Black" Color="Black"/>
-            <SolidColorBrush x:Key="LoadedTrack" Color="#4DFFFFFF"/>
+            <SolidColorBrush x:Key="LoadedTrack" Color="#59FFFFFF"/>
             <SolidColorBrush x:Key="Scrim" Color="#CC000000"/>
             <LinearGradientBrush x:Key="Fade" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0" Color="#00000000"/>
                 <GradientStop Offset="1" Color="#D9000000"/>
             </LinearGradientBrush>
             <sys:Double x:Key="FadeHeight">140</sys:Double>
-            <sys:Double x:Key="BarHeight">48</sys:Double>
+            <sys:Double x:Key="BarHeight">40</sys:Double>
             <sys:Double x:Key="TrackSize">4</sys:Double>
             <sys:Double x:Key="TrackHover">6</sys:Double>
             <sys:Double x:Key="KnobSize">14</sys:Double>
@@ -28,7 +28,7 @@
             <Thickness x:Key="HoverPadding">8,4</Thickness>
             <Thickness x:Key="UndoMargin">0,0,24,96</Thickness>
             <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource PlayerIconButton}">
-                <Setter Property="Width" Value="{StaticResource BarHeight}"/>
+                <Setter Property="Margin" Value="4,0"/><Setter Property="Width" Value="{StaticResource BarHeight}"/>
                 <Setter Property="Height" Value="{StaticResource BarHeight}"/>
                 <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip,RelativeSource={RelativeSource Self}}"/>
             </Style>
@@ -53,7 +53,7 @@
                 <Setter Property="HorizontalAlignment" Value="Left"/>
                 <Setter Property="Width" Value="{StaticResource KnobSize}"/>
                 <Setter Property="Height" Value="{StaticResource KnobSize}"/>
-                <Setter Property="Fill" Value="{StaticResource Primary}"/>
+                <Setter Property="Fill" Value="{DynamicResource Primary}"/>
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -68,18 +68,25 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Grid x:Name="Track" Height="{StaticResource PlayerIconSize}" Margin="{StaticResource TrackPadding}"
+            <Grid x:Name="Track" Height="{StaticResource PlayerIconSize}"
                   Background="{StaticResource TransparentBrush}" Cursor="Hand">
                 <Border Style="{StaticResource ProgressLine}" HorizontalAlignment="Stretch" Background="{StaticResource Secondary}"/>
                 <Border x:Name="Buffered" Style="{StaticResource ProgressLine}" Background="{StaticResource LoadedTrack}"/>
-                <Border x:Name="Played" Style="{StaticResource ProgressLine}" Background="{StaticResource Primary}"/>
+                <Border x:Name="Played" Style="{StaticResource ProgressLine}" Background="{DynamicResource Primary}"/>
                 <Grid x:Name="Marks" IsHitTestVisible="False"/>
-                <Ellipse x:Name="Thumb" Style="{StaticResource Knob}"/>
+                <Ellipse x:Name="Thumb">
+                    <Ellipse.Style><Style TargetType="Ellipse" BasedOn="{StaticResource Knob}">
+                        <Setter Property="Opacity" Value="0"/>
+                        <Style.Triggers><DataTrigger Binding="{Binding IsMouseOver,ElementName=Track}" Value="True">
+                            <Setter Property="Opacity" Value="1"/>
+                        </DataTrigger></Style.Triggers>
+                    </Style></Ellipse.Style>
+                </Ellipse>
             </Grid>
             <DockPanel Grid.Row="1" LastChildFill="False">
                 <Button x:Name="Play" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.play}" ToolTip="Воспроизвести (K)"/>
-                <Button x:Name="Back" Style="{StaticResource LabelTool}" Width="{StaticResource BarHeight}" local:Theme.Icon="{StaticResource Icon.skip_back_10}" ToolTip="Назад на 10 с (J)"/>
-                <Button x:Name="Forward" Style="{StaticResource LabelTool}" Width="{StaticResource BarHeight}" local:Theme.Icon="{StaticResource Icon.skip_forward_10}" ToolTip="Вперёд на 10 с (L)"/>
+                <Button x:Name="Back" Style="{StaticResource Tool}" Width="{StaticResource BarHeight}" local:Theme.Icon="{StaticResource Icon.skip_back_10}" ToolTip="Назад на 10 с (J)"/>
+                <Button x:Name="Forward" Style="{StaticResource Tool}" Width="{StaticResource BarHeight}" local:Theme.Icon="{StaticResource Icon.skip_forward_10}" ToolTip="Вперёд на 10 с (L)"/>
                 <StackPanel x:Name="Sound" Orientation="Horizontal" Background="{StaticResource TransparentBrush}">
                     <Button x:Name="Mute" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.speaker_2}" ToolTip="Звук (M)"/>
                     <Grid x:Name="SliderHost" Width="0" ClipToBounds="True">
@@ -87,16 +94,15 @@
                               Background="{StaticResource TransparentBrush}" Margin="{StaticResource TrackPadding}" Cursor="Hand">
                             <Border Height="{StaticResource TrackSize}" Background="{StaticResource LoadedTrack}"/>
                             <Border x:Name="Level" HorizontalAlignment="Left" Height="{StaticResource TrackSize}"
-                                    Background="{StaticResource Primary}"/>
+                                    Background="{DynamicResource Primary}"/>
                             <Ellipse x:Name="VolumeThumb" Style="{StaticResource Knob}"/>
                         </Grid>
                     </Grid>
                 </StackPanel>
-                <TextBlock x:Name="Clock" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="{StaticResource TrackPadding}"/>
+                <TextBlock x:Name="Clock" Typography.NumeralAlignment="Tabular" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="{StaticResource TrackPadding}"/>
                 <Button x:Name="Fullscreen" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.full_screen_maximize}" ToolTip="Во весь экран (F)"/>
                 <Button x:Name="Mini" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.picture_in_picture}" ToolTip="Мини-плеер (I)"/>
-                <Button x:Name="Quality" DockPanel.Dock="Right" Style="{StaticResource LabelTool}" ToolTip="Качество"/>
-                <Button x:Name="Rate" DockPanel.Dock="Right" Style="{StaticResource LabelTool}" ToolTip="Скорость (&lt; &gt;)"/>
+                <Button x:Name="Options" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.settings}" ToolTip="Настройки плеера"/>
                 <Button x:Name="Captions" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="{StaticResource Icon.closed_caption}" ToolTip="Субтитры (C)"/>
             </DockPanel>
         </Grid>
@@ -124,7 +130,7 @@
         <Popup x:Name="BusyPopup" Placement="Relative" PlacementTarget="{Binding ElementName=Surface}"
                AllowsTransparency="True" StaysOpen="True" IsHitTestVisible="False">
         <Path x:Name="Spinner" Data="M 20 2 A 18 18 0 1 1 2 20" Width="{StaticResource ButtonHeight}" Height="{StaticResource ButtonHeight}"
-              Stroke="{StaticResource Primary}" StrokeThickness="{StaticResource TrackSize}" Visibility="Collapsed"
+              Stroke="{DynamicResource Primary}" StrokeThickness="{StaticResource TrackSize}" Visibility="Collapsed"
               RenderTransformOrigin=".5,.5" IsHitTestVisible="False">
             <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
         </Path>

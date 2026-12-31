@@ -8,6 +8,8 @@ internal static class PlayerResolver
     internal sealed record Storyboard(int Rows, int Columns, (string Url, double Duration)[] Sheets);
     internal sealed class Media(string video, string? audio, string? subtitle, Storyboard? preview)
     {
+        internal double[] Chapters { get; init; } = [];
+        internal Dictionary<string, string> Tracks { get; init; } = [];
         internal string Video => video;
         internal string? Audio => audio;
         internal string? Subtitle => subtitle;
@@ -90,7 +92,19 @@ internal static class PlayerResolver
         var urls = root.TryGetProperty("requested_formats", out var formats)
             ? formats.EnumerateArray().Select(Url).ToArray() : [Url(root)];
         if (urls.Length is < 1 or > 2 || urls.Any(url => !Trusted(url, ".googlevideo.com"))) return (25, null);
-        return (0, new Media(urls[0], urls.ElementAtOrDefault(1), Subtitle(root), Preview(root)));
+        Dictionary<string, string> tracks = [];
+        if (urls.Length == 2 && root.TryGetProperty("formats", out var all))
+            foreach (var f in all.EnumerateArray())
+                if (f.TryGetProperty("vcodec", out var codec) && codec.GetString() == "none"
+                    && f.TryGetProperty("language", out var lang) && lang.GetString() is { Length: > 0 } language
+                    && Trusted(Url(f), ".googlevideo.com")) tracks[language] = Url(f);
+        return (0, new Media(urls[0], urls.ElementAtOrDefault(1), Subtitle(root), Preview(root))
+        {
+            Tracks = tracks,
+            Chapters = root.TryGetProperty("chapters", out var chapters) && chapters.ValueKind == JsonValueKind.Array
+                ? chapters.EnumerateArray().Where(c => c.TryGetProperty("start_time", out var t) && t.ValueKind == JsonValueKind.Number)
+                    .Select(c => c.GetProperty("start_time").GetDouble()).ToArray() : []
+        });
     }
 
     internal static bool Trusted(string url, string suffix) =>

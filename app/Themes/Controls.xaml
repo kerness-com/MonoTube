@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
                     xmlns:local="clr-namespace:MonoTube">
-    <SolidColorBrush x:Key="Sponsor" Color="#E0A84A"/>
+    <SolidColorBrush x:Key="Sponsor" Color="#F2B04B"/>
     <SolidColorBrush x:Key="Danger" Color="#E5534B"/>
     <SolidColorBrush x:Key="TransparentBrush" Color="Transparent"/>
 

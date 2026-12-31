@@ -52,6 +52,10 @@ internal sealed partial class PlayerView
     {
         Marks.Children.Clear();
         if (duration <= 0) return;
+        foreach (double time in chapters.Where(t => t > 0 && t < duration))
+            Marks.Children.Add(new Border { Width = 3, Height = 6, Background = Brushes.Black,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(time / duration * Track.ActualWidth, 0, 0, 0) });
         foreach (var (start, end) in sponsors.Where(s => s.End <= duration))
         {
             Marks.Children.Add(new Border

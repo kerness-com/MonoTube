@@ -19,6 +19,9 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     private static readonly int[] Qualities = [0, 360, 480, 720, 1080, 1440, 2160];
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private PlayerEngine? engine;
+    private double[] chapters = [];
+    private Dictionary<string, string> tracks = [];
+    private string language = "Авто";
     private CancellationTokenSource? request;
     private string videoId = "";
     private int quality;
@@ -82,9 +85,16 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Restore.Click += (_, _) => ToggleMini?.Invoke();
         Dismiss.Click += (_, _) => CloseMini?.Invoke();
         Captions.Click += (_, _) => ToggleCaptions();
-        Rate.Click += (_, _) => Choose(Rate, Speeds, speed, SpeedText, SetSpeed);
-        Quality.Click += (_, _) => Choose(Quality, Qualities, quality, QualityText,
-            async q => { if (q != quality) { quality = q; await LoadAsync(position); } });
+        Options.Click += (_, _) => Choose(Options,
+            new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed), "Звуковая дорожка · " + language },
+            "", x => x, x => Dispatcher.InvokeAsync(() =>
+            {
+                if (x.StartsWith("Качество")) Choose(Options, Qualities, quality, QualityText,
+                    async q => { if (q != quality) { quality = q; await LoadAsync(position); } });
+                else if (x.StartsWith("Скорость")) Choose(Options, Speeds, speed, SpeedText, SetSpeed);
+                else Choose(Options, tracks.Keys.Prepend("Авто").ToArray(), language, v => v,
+                    async v => { if (v != language) { language = v; await LoadAsync(position); } });
+            }));
         Retry.Click += async (_, _) =>
         {
             PlayerResolver.Invalidate(videoId, quality);
@@ -162,6 +172,11 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     {
         SubtitleUrl = source.Subtitle;
         storyboard = source.Preview;
+        chapters = source.Chapters;
+        tracks = source.Tracks;
+        if (tracks.TryGetValue(language, out string? track))
+            source = new PlayerResolver.Media(source.Video, track, source.Subtitle, storyboard);
+        else language = "Авто";
         engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
         UpdateButtons();
     }
@@ -413,8 +428,6 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     {
         foreach (var b in new[] { MiniPlay, Play }) Theme.UseIcon(b, ended ? "arrow_sync" : paused ? "play" : "pause");
         MiniPlay.ToolTip = Play.ToolTip = ended ? "Смотреть снова" : paused ? "Воспроизвести (K)" : "Пауза (K)";
-        Rate.Content = SpeedText(speed);
-        Quality.Content = QualityText(quality);
         Captions.IsEnabled = SubtitleUrl != null;
         Captions.Background = (Brush)FindResource(captions && SubtitleUrl != null ? "Secondary" : "TransparentBrush");
     }
