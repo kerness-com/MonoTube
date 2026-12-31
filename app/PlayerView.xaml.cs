@@ -101,11 +101,12 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             PlayerResolver.Invalidate(videoId, quality);
             await LoadAsync(resume);
         };
-        Track.MouseLeftButtonDown += (_, e) => { scrubbing = Track.CaptureMouse(); Hover(e); };
+        Track.MouseLeftButtonDown += (_, e) => { e.Handled = true; scrubbing = Track.CaptureMouse(); Hover(e); };
         Track.MouseMove += (_, e) => Hover(e);
         Track.MouseLeftButtonUp += (_, e) =>
         {
-            if (scrubbing) Seek(Fraction(Track, e) * duration);
+            e.Handled = true;
+            if (scrubbing) Seek(Fraction(Track, e) * duration, true);
             Track.ReleaseMouseCapture();
         };
         Track.LostMouseCapture += (_, _) => { scrubbing = false; HidePreview(); };
@@ -212,7 +213,12 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         bool wasLoaded = current.Loaded;
         if (!current.Poll())
         {
-            if (localMedia == null && !retried && !current.Loaded)
+            if (seekStarted != 0)
+            {
+                seekStarted = 0;
+                _ = LoadAsync(seekTarget);
+            }
+            else if (localMedia == null && !retried && !current.Loaded)
             {
                 PlayerResolver.Invalidate(videoId, quality);
                 _ = LoadAsync(resume, true);
@@ -220,6 +226,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             else Error("Ошибка воспроизведения");
             return;
         }
+        if (RecoverSeek(current)) return;
         Spinner.Visibility = VisibleIf(current.Buffering);
         if (!wasLoaded && current.Loaded)
         {
@@ -260,6 +267,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void Stop()
     {
+        seekStarted = 0;
         timer.Stop();
         HidePreview();
         storyboard = null;
@@ -301,11 +309,34 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Reveal();
     }
 
+    private long seekStarted;
+    private double seekTarget;
+
+    private bool RecoverSeek(PlayerEngine current)
+    {
+        if (seekStarted == 0 || scrubbing) return false;
+        if (paused) { seekStarted = Environment.TickCount64; return false; }
+        if (current.AudioTime is double audio && Math.Abs(audio - current.Position) < .5 &&
+            Math.Abs(current.Position - seekTarget) < 8 && !current.Buffering && !current.Ended &&
+            Environment.TickCount64 - seekStarted >= 500)
+        {
+            seekStarted = 0;
+            return false;
+        }
+        if (!current.Ended && Environment.TickCount64 - seekStarted < 4500) return false;
+        // Reopen once at the requested time if the external demuxer lost its clock.
+        seekStarted = 0;
+        _ = LoadAsync(seekTarget);
+        return true;
+    }
+
     public void Seek(double seconds, bool exact = false)
     {
         if (engine == null || duration <= 0 || !double.IsFinite(seconds)) return;
         position = Math.Clamp(seconds, 0, duration);
         PlaybackInterrupted?.Invoke();
+        seekTarget = position;
+        seekStarted = engine.CheckAudio && localMedia == null && duration - position > 2 ? Environment.TickCount64 : 0;
         engine.Command("seek", PlayerEngine.Number(position), exact ? "absolute+exact" : "absolute+keyframes");
         DrawProgress();
         Reveal();

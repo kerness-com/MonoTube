@@ -23,6 +23,8 @@ internal sealed class PlayerEngine : IDisposable
     internal double Duration { get; private set; }
     internal double Buffered { get; private set; }
     internal bool Buffering { get; private set; } = true;
+    internal bool CheckAudio { get; }
+    internal double? AudioTime { get; private set; }
     internal bool Loaded { get; private set; }
     internal bool Ended { get; private set; }
 
@@ -60,12 +62,20 @@ internal sealed class PlayerEngine : IDisposable
             Option("volume", Number(volume));
             Option("pause", paused ? "yes" : "no");
             if (start > 0) Option("start", Number(start));
-            if (media.Audio != null) Option("audio-files", media.Audio);
+            if (media.Audio != null)
+            {
+                // A cached video seek can land outside the separate audio cache.
+                // Seek both demuxers to the source while retaining forward read-ahead.
+                Option("demuxer-seekable-cache", "no");
+                Option("audio-files", media.Audio);
+                CheckAudio = true;
+            }
             Check(mpv_initialize(handle));
             Check(mpv_observe_property(handle, 1, "time-pos", Double));
             Check(mpv_observe_property(handle, 2, "duration", Double));
             Check(mpv_observe_property(handle, 3, "demuxer-cache-time", Double));
             Check(mpv_observe_property(handle, 4, "paused-for-cache", Flag));
+            if (CheckAudio) Check(mpv_observe_property(handle, 5, "audio-pts", Double));
             Check(mpv_command_async(handle, 1, ["loadfile", media.Video, null]));
         }
         catch
@@ -133,6 +143,11 @@ internal sealed class PlayerEngine : IDisposable
                     var format = Marshal.ReadInt32(data, 8);
                     var value = Marshal.ReadIntPtr(data, 16);
                     if (format == Flag && Loaded) Buffering = Marshal.ReadInt32(value) != 0;
+                    if (Marshal.ReadInt64(ev, 8) == 5)
+                    {
+                        AudioTime = format == Double ? BitConverter.Int64BitsToDouble(Marshal.ReadInt64(value)) : null;
+                        break;
+                    }
                     if (format != Double) break;
                     double number = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(value));
                     if (!double.IsFinite(number)) break;
