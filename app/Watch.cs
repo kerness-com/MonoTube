@@ -1,5 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Net.Http;
+using System.Text.Json;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -12,6 +15,7 @@ namespace MonoTube;
 
 public partial class AccountWindow
 {
+    private static readonly HttpClient DislikeApi = new() { Timeout = TimeSpan.FromSeconds(8) };
     private PlayerView? player;
     private Grid? viewport;
     private Window? mini;
@@ -22,6 +26,27 @@ public partial class AccountWindow
     private Video? playing;
     private Video? following;
     private DateTime lastSave;
+
+    private async Task LoadDislikes(Button button, string videoId, CancellationToken token)
+    {
+        try
+        {
+            using var response = await DislikeApi.GetAsync(
+                "https://returnyoutubedislikeapi.com/votes?videoId=" + Uri.EscapeDataString(videoId), token);
+            if (!response.IsSuccessStatusCode) return;
+            await using var stream = await response.Content.ReadAsStreamAsync(token);
+            using var json = await JsonDocument.ParseAsync(stream, cancellationToken: token);
+            if (!json.RootElement.TryGetProperty("dislikes", out var value)) return;
+            long count = value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number)
+                ? number : 0;
+            string text = count >= 1_000_000 ? (count / 1_000_000d).ToString("0.#", CultureInfo.InvariantCulture) + " млн"
+                : count >= 1_000 ? (count / 1_000d).ToString("0.#", CultureInfo.InvariantCulture) + " тыс."
+                : count.ToString(CultureInfo.InvariantCulture);
+            await Dispatcher.InvokeAsync(() => button.Content = text);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch { }
+    }
 
     private async Task Watch(Video item, CancellationToken token)
     {
@@ -126,6 +151,7 @@ public partial class AccountWindow
         {
             var button = ButtonFor(label, () => { }, kind == "subscribe" ? "ActiveChip" : "PillButton");
             button.Height = 36;
+            if (kind == "dislike") button.Content = "…";
             if (kind != "subscribe")
             {
                 const string like = "M7 10v10H4V10zM7 10l4-7c2 0 3 1 2 4l-.5 2H19a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7";
@@ -158,6 +184,10 @@ public partial class AccountWindow
             }
             paints.Add(Paint);
             Paint();
+            if (kind == "dislike")
+            {
+                _ = LoadDislikes(button, id, token);
+            }
             button.Click += async (_, _) =>
             {
                 button.IsEnabled = false;
