@@ -155,9 +155,15 @@ internal static class PlayerResolver
         return root.TryGetProperty("language", out var value) ? value.GetString() ?? "" : "";
     }
 
-    private static Dictionary<string,string[]> Subtitles(JsonElement root)
+    internal static Dictionary<string,string[]> Subtitles(JsonElement root)
     {
         string original = OriginalLanguage(root).Split('-')[0];
+        if (original == "" && root.TryGetProperty("automatic_captions", out var auto) &&
+            auto.ValueKind == JsonValueKind.Object)
+        {
+            var sources = auto.EnumerateObject().Where(t => t.Name.EndsWith("-orig")).ToArray();
+            if (sources.Length == 1) original = sources[0].Name.Split('-')[0];
+        }
         List<string> urls = [];
         foreach (var key in new[] { "subtitles", "automatic_captions" })
         {

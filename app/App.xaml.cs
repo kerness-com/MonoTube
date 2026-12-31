@@ -19,6 +19,7 @@ public partial class App : Application
             {
                 SessionStore.Test();
                 LoginTests.Run();
+                TrackTests.Run();
                 Shutdown(0);
                 return;
             }
