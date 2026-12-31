@@ -124,24 +124,39 @@ internal static class PlayerResolver
     private static string Url(JsonElement entry) =>
         entry.TryGetProperty("url", out var url) ? url.GetString() ?? "" : "";
 
+    private static string OriginalLanguage(JsonElement root)
+    {
+        if (root.TryGetProperty("formats", out var formats))
+            foreach (var f in formats.EnumerateArray())
+                if (f.TryGetProperty("format_note", out var note) &&
+                    note.GetString()?.Contains("original", StringComparison.OrdinalIgnoreCase) == true &&
+                    f.TryGetProperty("language", out var lang) && lang.GetString() is { Length: > 0 } original)
+                    return original;
+        return root.TryGetProperty("language", out var value) ? value.GetString() ?? "" : "";
+    }
+
     private static Dictionary<string,string[]> Subtitles(JsonElement root)
     {
-        Dictionary<string,string[]> options = [];
+        string original = OriginalLanguage(root).Split('-')[0];
+        List<string> urls = [];
         foreach (var key in new[] { "subtitles", "automatic_captions" })
         {
             if (!root.TryGetProperty(key, out var tracks) || tracks.ValueKind != JsonValueKind.Object) continue;
-            foreach (var track in tracks.EnumerateObject().OrderBy(t =>
-                t.Name is "ru" or "ru-orig" ? 0 : t.Name.EndsWith("-orig") ? 1 : t.Name == "en" ? 2 : 3))
+            foreach (var track in tracks.EnumerateObject().OrderByDescending(t => t.Name.EndsWith("-orig")))
             {
+                var lang = track.Name.Split('-')[0];
+                if (track.Name == "live_chat" || original != "" && lang != original) continue;
+                if (original == "" && !track.Name.EndsWith("-orig")) continue;
                 var links = track.Value.EnumerateArray().Where(f => f.TryGetProperty("ext", out var ext)
                     && ext.GetString() == "vtt" && Trusted(Url(f), ".youtube.com"))
-                    .Select(Url).Where(url => !url.Contains("/manifest/")).Distinct().ToArray();
-                if (links.Length == 0 || track.Name == "live_chat") continue;
-                var kind = key == "subtitles" ? "Автор" : links.Any(x => x.Contains("tlang=")) ? "Перевод" : "Авто";
-                options[$"{track.Name} · {kind}"] = links;
+                    .Select(Url).Where(url => !url.Contains("/manifest/") &&
+                        !url.Contains("tlang=", StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (links.Length == 0) continue;
+                original = lang;
+                urls.AddRange(links);
             }
         }
-        return options;
+        return urls.Count == 0 ? [] : new() { [original] = urls.Distinct().ToArray() };
     }
 
     private static Storyboard? Preview(JsonElement root)

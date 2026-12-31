@@ -85,15 +85,14 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Mini.Click += (_, _) => ToggleMini?.Invoke();
         Restore.Click += (_, _) => ToggleMini?.Invoke();
         Dismiss.Click += (_, _) => CloseMini?.Invoke();
-        Captions.Click += (_, _) => SelectCaptions(Captions);
+        Captions.Click += (_, _) => ToggleCaptions();
         Options.Click += (_, _) => Choose(Options,
-            new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed), "Звук · " + language, "Субтитры · " + (captions ? captionName : "Выкл") },
+            new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed), "Звук · " + language },
             "", x => x, x => Dispatcher.InvokeAsync(() =>
             {
                 if (x.StartsWith("Качество")) Choose(Options, Qualities, quality, QualityText,
                     async q => { if (q != quality) { quality = q; await LoadAsync(position); } });
                 else if (x.StartsWith("Скорость")) Choose(Options, Speeds, speed, SpeedText, SetSpeed);
-                else if (x.StartsWith("Субтитры")) SelectCaptions(Options);
                 else Choose(Options, tracks.Keys.Prepend("Авто").ToArray(), language, v => v, SwitchAudio);
             }));
         Retry.Click += async (_, _) =>
@@ -365,18 +364,6 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         _ = LoadAsync(position);
     }
 
-    private void SelectCaptions(Button owner) =>
-        Choose(owner, captionTracks.Keys.Prepend("Выкл").ToArray(), captions ? captionName : "Выкл", x => x, choice =>
-        {
-            if (choice == "Выкл") { if (captions) ToggleCaptions(); return; }
-            if (choice != captionName) attached = false;
-            captionName = choice;
-            SubtitleUrl = captionTracks[choice][0];
-            captions = true;
-            ApplyCaptions();
-            UpdateButtons();
-        });
-
     private async void ApplyCaptions()
     {
         captionRequest?.Cancel();
@@ -398,7 +385,12 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             {
                 if (token.IsCancellationRequested) return;
                 attached = ok;
-                if (!ok) Failed?.Invoke("Плеер не принял субтитры");
+                if (!ok)
+                {
+                    captions = false;
+                    UpdateButtons();
+                    Failed?.Invoke("Плеер не принял субтитры");
+                }
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -408,7 +400,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             captions = false;
             current.Command("set", "sub-visibility", "no");
             UpdateButtons();
-            Failed?.Invoke("Не удалось загрузить субтитры. Выберите другой язык.");
+            Failed?.Invoke("Не удалось загрузить субтитры.");
         }
     }
 
