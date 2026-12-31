@@ -102,8 +102,6 @@
                 <Button x:Name="Theater" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M2 5H22V19H2Z M2 16H22" ToolTip="Широкий режим (T)"/>
                 <Button x:Name="Mini" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M5 5H19Q21 5 21 7V17Q21 19 19 19H5Q3 19 3 17V7Q3 5 5 5Z M12 12H19V17H12Z" ToolTip="Мини-плеер (I)"/>
                 <Button x:Name="Options" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M4 7h10M18 7h2M4 17h2M10 17h10 M14 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" ToolTip="Настройки плеера"/>
-                <Button x:Name="Ambient" DockPanel.Dock="Right" Style="{StaticResource Tool}" ToolTip="Включить подсветку"
-                        local:Theme.Icon="M12 2V5M12 19V22M2 12H5M19 12H22M5 5L7 7M17 17L19 19M5 19L7 17M17 7L19 5M17 12A5 5 0 1 0 7 12A5 5 0 1 0 17 12Z"/>
                 <Button x:Name="Captions" DockPanel.Dock="Right" Style="{StaticResource Tool}" local:Theme.Icon="M6 5H18Q21 5 21 8V16Q21 19 18 19H6Q3 19 3 16V8Q3 5 6 5Z M10 10a2.5 2.5 0 1 0 0 4M17 10a2.5 2.5 0 1 0 0 4" ToolTip="Субтитры (C)"/>
             </DockPanel>
         </Grid>
