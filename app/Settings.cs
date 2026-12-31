@@ -8,25 +8,78 @@ public partial class AccountWindow
 {
     private void Settings()
     {
-        var body = Body();
-        body.MaxWidth = D("SettingsWidth");
-        body.Children.Add(Label("Настройки", "H1"));
+        var root = Body();
+        root.MaxWidth = 892;
+        root.Children.Add(Label("Настройки", "H1"));
+        var layout = new DockPanel { Margin = Gap(top: 24) };
+        root.Children.Add(layout);
+        var sections = new StackPanel { Width = 220, Margin = Gap(right: 32) };
+        var content = new StackPanel { MaxWidth = 640 };
+        layout.Children.Add(sections);
+        layout.Children.Add(content);
+        StackPanel group = new();
         void Section(string name)
         {
-            var header = Label(name, "H2");
-            header.Margin = Gap(top: 32, bottom: 8);
-            body.Children.Add(header);
+            group = new StackPanel();
+            var box = Block("Surface");
+            box.Padding = Gap(16,8,16,8);
+            box.Child = group;
+            box.Margin = Gap(top: 12, bottom: 24);
+            var title = Label(name, "H2");
+            title.FontSize = 20;
+            content.Children.Add(title);
+            content.Children.Add(box);
+            var nav = ButtonFor(name, () => Scroller.ScrollToVerticalOffset(
+                title.TranslatePoint(default, Page).Y - 16));
+            nav.HorizontalContentAlignment = HorizontalAlignment.Left;
+            nav.Margin = Gap(bottom: 4);
+            sections.Children.Add(nav);
         }
         void Row(string name, FrameworkElement input)
         {
-            var row = new Grid { Height = D("SettingHeight") };
-            var label = Label(name);
-            label.VerticalAlignment = VerticalAlignment.Center;
+            var row = new Grid { Height = 52 };
+            string hint = name switch
+            {
+                "Тема" => "Цвет фона и текста",
+                "Акцент" => "Выделение и прогресс просмотра",
+                "Качество" => "Максимальное разрешение видео",
+                "Скорость" => "Темп воспроизведения новых роликов",
+                "Автопродолжение" => "Открывать следующий ролик",
+                "Подсветка" => "Цвет обложки вокруг плеера",
+                "YouTube" => "Завершить сеанс на этом устройстве",
+                _ => "Проверить наличие новой версии"
+            };
+            var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            label.Children.Add(Label(name));
+            var help = Label(hint, "Caption", "TextSecondary");
+            help.FontSize = 13;
+            label.Children.Add(help);
             input.HorizontalAlignment = HorizontalAlignment.Right;
             input.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(label);
             row.Children.Add(input);
-            body.Children.Add(row);
+            group.Children.Add(row);
+        }
+        Button Toggle(bool enabled, Action<bool> changed)
+        {
+            var button = ButtonFor("", () => {}, "GhostButton");
+            button.Padding = default;
+            button.Height = 28;
+            var track = Block("Secondary", 44, 26);
+            track.CornerRadius = new CornerRadius(13);
+            var knob = Block("Text", 18, 18, true);
+            knob.Margin = Gap(4,0,4);
+            track.Child = knob;
+            button.Content = track;
+            void Paint()
+            {
+                knob.HorizontalAlignment = enabled ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+                knob.SetResourceReference(BackgroundProperty, enabled ? "OnPrimary" : "Text");
+                track.SetResourceReference(BackgroundProperty, enabled ? "Primary" : "Secondary");
+            }
+            button.Click += (_, _) => { changed(enabled = !enabled); Paint(); prefs.Save(); };
+            Paint();
+            return button;
         }
         Button Choice<T>(T[] values, T value, Func<T, string> display, Action<T> changed)
         {
@@ -50,18 +103,27 @@ public partial class AccountWindow
         var colors = Line();
         foreach (string hex in Theme.Accents)
         {
-            var choice = ButtonFor("", () => { prefs.Accent = hex; Theme.Accent(hex); prefs.Save(); }, "IconButton");
+            var choice = ButtonFor("", () =>
+            {
+                prefs.Accent = hex;
+                Theme.Accent(hex);
+                foreach (Button swatch in colors.Children)
+                    ((System.Windows.Shapes.Ellipse)swatch.Content).StrokeThickness = (string)swatch.Tag == hex ? 3 : 0;
+                prefs.Save();
+            }, "IconButton");
+            choice.Tag = hex;
             choice.Content = new System.Windows.Shapes.Ellipse { Width = 26, Height = 26,
                 Fill = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(hex)!,
-                Stroke = System.Windows.Media.Brushes.Gray };
+                StrokeThickness = prefs.Accent == hex ? 3 : 0, Stroke = System.Windows.Media.Brushes.Gray };
             colors.Children.Add(choice);
         }
         Row("Акцент", colors);
+        Row("Подсветка", Toggle(prefs.Glow, x => prefs.Glow = x));
         Section("Воспроизведение");
         Row("Качество", Choice([0, 360, 480, 720, 1080, 1440, 2160], prefs.Quality,
             x => x == 0 ? "Авто" : x + "p", x => prefs.Quality = x));
         Row("Скорость", Choice([.5, .75, 1, 1.25, 1.5, 1.75, 2], prefs.Speed, x => x + "×", x => prefs.Speed = x));
-        Row("Автопродолжение", Choice([true, false], prefs.AutoPlay, x => x ? "Вкл" : "Выкл", x => prefs.AutoPlay = x));
+        Row("Автопродолжение", Toggle(prefs.AutoPlay, x => prefs.AutoPlay = x));
         SponsorSettings(Section, Row);
         Section("Аккаунт");
         Row("YouTube", ButtonFor("Выйти", SignOut, "SecondaryButton"));
@@ -98,6 +160,9 @@ public partial class AccountWindow
             PlayerResolver.Clear();
             prefs.Resume.Clear();
             prefs.Searches = [];
+            prefs.Hidden.Clear();
+            prefs.Stats = new();
+            queue.Clear();
             prefs.Save();
             knownTitles.Clear();
             Query.Clear();

@@ -300,6 +300,7 @@ public partial class AccountWindow
         view.Ended += () =>
         {
             if (player != view) return;
+            prefs.Stats.Completed++;
             prefs.Resume.Remove(item.Id);
             prefs.Save();
             if (queue.TryDequeue(out var nextVideo)) Open(nextVideo);
@@ -308,7 +309,11 @@ public partial class AccountWindow
         view.PositionChanged += async (pos, duration) =>
         {
             if (player != view || !double.IsFinite(pos) || !double.IsFinite(duration) || duration <= 0) return;
-            if (lastPosition is double previous && pos - previous is > 0 and < 1) elapsed += pos - previous;
+            if (lastPosition is double previous && pos - previous is > 0 and < 1)
+            {
+                elapsed += pos - previous;
+                prefs.Stats.Record(item.Channel, pos - previous);
+            }
             else if (lastPosition != pos) elapsed = 0;
             lastPosition = pos;
             if (pos < 2) return;

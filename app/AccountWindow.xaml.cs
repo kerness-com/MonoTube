@@ -209,20 +209,8 @@ public partial class AccountWindow : Window
     private void Exit(object sender, RoutedEventArgs e) => Close();
     private void NavigateClick(object sender, RoutedEventArgs e) => Go(new(((Button)sender).Tag is "brand" ? "home" : (string)((Button)sender).Tag));
     private void SettingsClick(object sender, RoutedEventArgs e) => Go(new("settings"));
-    private void AccountClick(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu { PlacementTarget = Profile, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        menu.SetResourceReference(BackgroundProperty, "Surface");
-        menu.SetResourceReference(ForegroundProperty, "Text");
-        foreach (var (name, handler) in new (string, Action)[] {
-            ("Библиотека", () => Go(new("history"))), ("Настройки", () => Go(new("settings"))), ("Выйти", SignOut) })
-        {
-            var item = new MenuItem { Header = name, Padding = Gap(12, 8, 12, 8) };
-            item.Click += (_, _) => handler();
-            menu.Items.Add(item);
-        }
-        menu.IsOpen = true;
-    }
+    private void AccountClick(object sender, RoutedEventArgs e) => Go(new("profile"));
+
     private void Back()
     {
         if (history.TryPop(out var previous)) Go(previous, false);
@@ -338,6 +326,7 @@ public partial class AccountWindow : Window
         Fade(Page, 0, 1);
         try
         {
+            if (next.Kind == "profile") { ShowProfile(); return; }
             if (next.Kind == "settings") { Settings(); return; }
             if (next.Kind == "video") { await Watch(next.Video!, token); return; }
             Skeleton(home);
