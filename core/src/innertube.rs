@@ -282,10 +282,18 @@ pub fn request(cookies: &str, input: &Value) -> Result<Value, Failure> {
     let id = input["id"].as_str().unwrap_or_default();
     let cursor = input["continuation"].as_str().unwrap_or_default();
     let (endpoint, mut body) = match kind {
-        "like" | "dislike" | "saveLater" | "subscribe" => {
+        "like" | "dislike" | "saveLater" | "playlistAdd" | "subscribe" => {
             let (path, payload) = match kind {
                 "subscribe" if id.starts_with("UC") && id.len() == 24 =>
                     ("subscription/subscribe", json!({"channelIds":[id]})),
+                "playlistAdd" if id.len() == 11 => {
+                    let list = input["playlist"].as_str().filter(|s| !s.is_empty() && s.len() <= 100
+                        && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-')))
+                        .ok_or(Failure::Invalid)?;
+                    ("browse/edit_playlist", json!({
+                        "playlistId":list, "actions":[{"action":"ACTION_ADD_VIDEO","addedVideoId":id}]
+                    }))
+                }
                 "saveLater" if id.len() == 11 => ("browse/edit_playlist", json!({
                     "playlistId":"WL", "actions":[{"action":"ACTION_ADD_VIDEO","addedVideoId":id}]
                 })),

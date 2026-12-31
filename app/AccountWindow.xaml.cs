@@ -79,7 +79,7 @@ public partial class AccountWindow : Window
     private readonly HashSet<string> displayed = [];
     private readonly List<Action> resize = [];
     private double Edge => ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
-    private double CardWidth => Math.Clamp((ActualWidth - 2 * Edge + 16) / Math.Max(1, Math.Floor((ActualWidth - 2 * Edge + 16) / 296)) - 16, 280, 320);
+    private double CardWidth => Math.Max(1, Math.Floor((ActualWidth - 2 * Edge + 16) / Math.Max(1, Math.Floor((ActualWidth - 2 * Edge + 16) / 296)) - 16));
 
     public AccountWindow()
     {
@@ -172,6 +172,14 @@ public partial class AccountWindow : Window
     private void UpdateSize()
     {
         compact = ActualWidth < D("CompactAt");
+        SearchArea.MaxWidth = Math.Clamp(ActualWidth - 2 * (Edge + (ActualWidth < 1720 ? 310 : 550)), 220, 560);
+        foreach (Button tab in Nav.Children)
+        {
+            tab.Content = ActualWidth < 1720 ? null : new Route((string)tab.Tag).Title;
+            if (tab == Home && ActualWidth >= 1720) tab.Content = "Главная";
+            if (tab == Library && ActualWidth >= 1720) tab.Content = "Библиотека";
+            tab.ToolTip = tab.Content == null ? tab == Home ? "Главная" : tab == Library ? "Библиотека" : "Подписки" : null;
+        }
         Brand.Margin = new Thickness(Edge, 0, 16, 0);
         UpdateNav();
         foreach (var callback in resize.ToArray()) callback();
@@ -315,6 +323,8 @@ public partial class AccountWindow : Window
         more = "";
         results = null;
         displayed.Clear();
+        loadedVideos.Clear();
+        filter = 0;
         resize.Clear();
         Page.Children.Clear();
         Scroller.ScrollToTop();
@@ -339,6 +349,7 @@ public partial class AccountWindow : Window
             {
                 var body = Body();
                 Heading(body, next, data);
+                if (next.Kind is "subscriptions" or "search" or "channel") Filters(body);
                 results = new WrapPanel { Margin = Gap(right: -16) };
                 body.Children.Add(results);
                 Append(data);
@@ -435,10 +446,9 @@ public partial class AccountWindow : Window
         foreach (var item in data.Items)
         {
             if (!displayed.Add(item.Id + "/" + item.PlaylistId)) continue;
-            var card = Card(item);
-            card.Margin = Gap(right: 16, bottom: 32);
-            results.Children.Add(card);
+            loadedVideos.Add(item);
         }
+        ShowVideos();
     }
 
     private async void Scrolled(object sender, ScrollChangedEventArgs e)

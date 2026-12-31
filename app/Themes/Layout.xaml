@@ -6,14 +6,14 @@
  <s:Double x:Key="FormWidth">360</s:Double>
  <s:Double x:Key="LogoSize">48</s:Double>
  <s:Double x:Key="HeaderHeight">72</s:Double>
- <s:Double x:Key="AvatarSize">32</s:Double>
+ <s:Double x:Key="AvatarSize">36</s:Double>
  <s:Double x:Key="WindowButtonWidth">46</s:Double>
  <s:Double x:Key="WindowButtonHeight">32</s:Double>
  <s:Double x:Key="CardWidth">280</s:Double>
  <s:Double x:Key="CompactWidth">240</s:Double>
  <s:Double x:Key="RowGap">12</s:Double>
  <s:Double x:Key="GridGap">16</s:Double>
- <s:Double x:Key="CardScale">1.04</s:Double>
+ <s:Double x:Key="CardScale">1.03</s:Double>
  <s:Double x:Key="HeaderGap">32</s:Double>
  <s:Double x:Key="HeroWidth">560</s:Double>
  <s:Double x:Key="HeroMaxHeight">620</s:Double>
@@ -30,7 +30,7 @@
  <s:Double x:Key="MiniWidth">400</s:Double>
  <s:Double x:Key="MiniHeight">225</s:Double>
  <s:Double x:Key="PlayerRatio">0.72</s:Double>
- <s:Double x:Key="CardMetaHeight">96</s:Double>
+ <s:Double x:Key="CardMetaHeight">68</s:Double>
  <s:Double x:Key="RegularHeight">40</s:Double>
  <s:Double x:Key="TextHeight">20</s:Double>
  <s:Double x:Key="DescriptionHeight">60</s:Double>
@@ -134,7 +134,7 @@
   </Setter>
  </Style>
  <Style TargetType="MenuItem">
-  <Setter Property="Padding" Value="16,8"/>
+  <Setter Property="Height" Value="38"/><Setter Property="Padding" Value="12,6"/>
   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
   <Setter Property="Template">
    <Setter.Value>

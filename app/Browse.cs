@@ -9,82 +9,14 @@ namespace MonoTube;
 
 public partial class AccountWindow
 {
-    private async Task Front(Feed data, CancellationToken token)
+    private Task Front(Feed data, CancellationToken token)
     {
-        if (data.Items.Length == 0)
-        {
-            var empty = Body();
-            empty.Margin = new Thickness(Edge, S(24), Edge, 0);
-            empty.Children.Add(Label("Рекомендаций пока нет"));
-            return;
-        }
         var body = Body();
-        var resume = new StackPanel();
-        body.Children.Add(resume);
-        Shelf(body, "Для вас", data.Items.Take(8));
-        var subs = new StackPanel();
-        body.Children.Add(subs);
-        var later = new StackPanel();
-        body.Children.Add(later);
+        Filters(body);
         results = new WrapPanel { Margin = Gap(right: -16) };
         body.Children.Add(results);
         Append(data);
-        async Task AddShelf(Panel host, string title, string kind)
-        {
-            try
-            {
-                var feed = await Catalog.Get(kind, token: token);
-                if (!token.IsCancellationRequested)
-                    Shelf(host, title, kind == "history" ? feed.Items.Where(v => Progress(v) is > 0 and < 98) : feed.Items);
-            }
-            catch (CatalogException) { if (!token.IsCancellationRequested) Notify("Не удалось загрузить раздел «" + title + "»."); }
-        }
-        await Task.WhenAll(AddShelf(resume, "Продолжить просмотр", "history"),
-            AddShelf(subs, "Новое из подписок", "subscriptions"), AddShelf(later, "Смотреть позже", "later"));
-    }
-
-    private void Shelf(Panel parent, string heading, IEnumerable<Video> items)
-    {
-        var entries = items.Take(32).ToArray();
-        if (entries.Length == 0) return;
-        var label = Label(heading, "H2");
-        label.Margin = Gap(bottom: 8);
-        parent.Children.Add(label);
-        var row = Line();
-        var scroll = new ScrollViewer { Content = row, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.HorizontalOnly };
-        var area = new Grid { Margin = Gap(-8, 0, -8, 32) };
-        area.Children.Add(scroll);
-        foreach (var video in entries)
-        {
-            var card = Card(video);
-            card.Margin = Gap(8, 8, 8, 8);
-            row.Children.Add(card);
-        }
-        scroll.PreviewMouseWheel += (_, e) =>
-        {
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta);
-            else Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset - e.Delta);
-            e.Handled = true;
-        };
-        foreach (int direction in new[] { -1, 1 })
-        {
-            var arrow = ButtonFor("",
-                () => scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset + direction * scroll.ViewportWidth), "IconButton");
-            Theme.UseIcon(arrow, direction < 0 ? "chevron_left" : "chevron_right");
-            arrow.HorizontalAlignment = direction < 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            arrow.Background = R<Brush>("TimeBg");
-            arrow.Foreground = R<Brush>("White");
-            arrow.Visibility = Visibility.Hidden;
-            arrow.Margin = Gap(bottom: 64);
-            area.Children.Add(arrow);
-            void Show() => arrow.Visibility = area.IsMouseOver && (direction < 0 ? scroll.HorizontalOffset > 0 :
-                scroll.HorizontalOffset < scroll.ScrollableWidth) ? Visibility.Visible : Visibility.Hidden;
-            area.MouseEnter += (_, _) => Show();
-            area.MouseLeave += (_, _) => Show();
-            scroll.ScrollChanged += (_, _) => Show();
-        }
-        parent.Children.Add(area);
+        return Task.CompletedTask;
     }
 
     private int Progress(Video item) => prefs.Resume.TryGetValue(item.Id, out var mark) && mark.Duration > 0
@@ -100,9 +32,8 @@ public partial class AccountWindow
     {
         if (knownTitles.Count < 200 && !knownTitles.Contains(item.Title)) knownTitles.Add(item.Title);
         var transform = new ScaleTransform();
-        var card = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent, Focusable = true,
-            RenderTransform = transform, RenderTransformOrigin = new Point(.5, .5) };
-        var preview = new Grid();
+        var card = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent, Focusable = true };
+        var preview = new Grid { RenderTransform = transform, RenderTransformOrigin = new Point(.5, .5) };
         var thumb = Block("Surface");
         preview.Children.Add(thumb);
         if (item.Duration != "")
@@ -113,8 +44,9 @@ public partial class AccountWindow
             preview.Children.Add(time);
         }
         int progress = Progress(item);
-        var bar = new Border { Background = R<Brush>("White"), Height = D("ProgressHeight"),
+        var bar = new Border { Height = D("ProgressHeight"),
             VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left };
+        bar.SetResourceReference(BackgroundProperty, "Primary");
         preview.Children.Add(bar);
         var tools = Line();
         tools.HorizontalAlignment = HorizontalAlignment.Right;
@@ -125,7 +57,7 @@ public partial class AccountWindow
         card.Children.Add(preview);
         var details = new DockPanel { Margin = Gap(top: 12), Height = D("CardMetaHeight") };
         var avatar = Block("Surface", D("AvatarSize"), D("AvatarSize"), true);
-        if (item.Avatar != "")
+        if (item.Id != "")
         {
             avatar.VerticalAlignment = VerticalAlignment.Top;
             avatar.Margin = Gap(right: 12);
@@ -134,7 +66,10 @@ public partial class AccountWindow
         var lines = new StackPanel();
         var title = Label(item.Title);
         title.TextWrapping = TextWrapping.Wrap;
-        title.Height = 48;
+        title.FontWeight = FontWeights.SemiBold;
+        title.FontSize = 15;
+        title.LineHeight = 20;
+        title.MaxHeight = 40;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.Margin = Gap(bottom: 4);
         lines.Children.Add(title);
@@ -145,8 +80,14 @@ public partial class AccountWindow
             channel.MouseLeftButtonUp += Channel;
             avatar.MouseLeftButtonUp += Channel;
         }
-        lines.Children.Add(channel);
-        lines.Children.Add(Label(item.Metadata, "Caption", "TextSecondary"));
+        var meta = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        var suffix = Label(Video.Join(ShortViews(item.Views), ShortDate(item.Date)), "Caption", "TextSecondary");
+        if (suffix.Text != "" && channel.Text != "") suffix.Text = " · " + suffix.Text;
+        channel.FontSize = suffix.FontSize = 13;
+        DockPanel.SetDock(suffix, Dock.Right);
+        meta.Children.Add(suffix);
+        meta.Children.Add(channel);
+        lines.Children.Add(meta);
         details.Children.Add(lines);
         card.Children.Add(details);
         var token = scope.Token;
@@ -163,6 +104,8 @@ public partial class AccountWindow
         });
         void Zoom(bool hover)
         {
+            preview.Effect = hover ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, Opacity = .4 } : null;
+            title.Opacity = hover ? 1 : .94;
             Panel.SetZIndex(card, hover ? 1 : 0);
             tools.Visibility = hover ? Visibility.Visible : Visibility.Collapsed;
             var animation = new DoubleAnimation(hover ? D("CardScale") : 1, Theme.Motion("HoverDuration"))
@@ -193,13 +136,18 @@ public partial class AccountWindow
         menu.SetResourceReference(BackgroundProperty, "Surface");
         menu.SetResourceReference(ForegroundProperty, "Text");
         menu.Opened += (_, _) => Fade(menu, 0, 1, "MenuDuration");
-        void Option(string name, Action action, string? icon = null)
+        void Option(string name, Action action, string icon, bool shortcut = false)
         {
-            var option = new MenuItem { Header = name, Padding = Gap(12, 8, 12, 8) };
+            var symbol = new System.Windows.Shapes.Path { Width = 20, Height = 20, Stretch = Stretch.Uniform,
+                Data = R<Geometry>("Icon." + icon), Margin = Gap(right: 12) };
+            symbol.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Text");
+            var option = new MenuItem { Header = Line(symbol, Label(name, "Caption")) };
             option.Click += (_, _) => action();
             menu.Items.Add(option);
-            if (icon == null) return;
-            var quick = ButtonFor(icon, action, "IconButton");
+            if (!shortcut) return;
+            var quick = ButtonFor("", action, "IconButton", icon);
+            quick.Height = quick.Width = 30;
+            quick.Content = null;
             quick.ToolTip = name;
             quick.Background = R<Brush>("TimeBg");
             quick.Foreground = R<Brush>("White");
@@ -208,21 +156,21 @@ public partial class AccountWindow
         }
         if (item.Id != "")
         {
-            CardActions(item, card, Option);
-            Option("Открыть в мини-плеере", () => StartMini(item));
+            Option("Добавить в очередь", () => Enqueue(item), "text_bullet_list_add", true);
+            Option("Смотреть позже", () => SaveItem(item), "clock", true);
+            Option("Добавить в плейлист", () => ChoosePlaylist(item, card), "add");
+            Option("Скачать", () => Download(item), "arrow_download");
+            Option("Мини-плеер", () => StartMini(item), "picture_in_picture");
+            Option("Не интересует", () => HideItem(item, card, false), "eye_off");
+            Option("Не рекомендовать канал", () => HideItem(item, card, true), "dismiss_circle");
+            Option("Пожаловаться", () => OpenBrowser(item.Link), "dismiss");
         }
-        Option("Копировать ссылку", () =>
+        Option("Поделиться", () =>
         {
             try { Clipboard.SetText(item.Link); Notify("Ссылка скопирована"); }
             catch { Notify("Не удалось скопировать ссылку."); }
-        });
+        }, "link");
         card.ContextMenu = menu;
-        var options = ButtonFor("", () => { menu.PlacementTarget = card; menu.IsOpen = true; }, "IconButton");
-        Theme.UseIcon(options, "more_vertical");
-        options.ToolTip = "Меню";
-        options.VerticalAlignment = VerticalAlignment.Top;
-        DockPanel.SetDock(options, Dock.Right);
-        details.Children.Insert(0, options);
         return card;
     }
 }

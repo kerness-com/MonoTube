@@ -197,7 +197,8 @@ public partial class AccountWindow
             if (player != view) return;
             prefs.Resume.Remove(item.Id);
             prefs.Save();
-            if (prefs.AutoPlay && following != null) Open(following);
+            if (queue.TryDequeue(out var nextVideo)) Open(nextVideo);
+            else if (prefs.AutoPlay && following != null) Open(following);
         };
         view.PositionChanged += async (pos, duration) =>
         {
