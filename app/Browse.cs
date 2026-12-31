@@ -109,6 +109,19 @@ public partial class AccountWindow
         tools.Margin = Gap(8, 8, 8, 8);
         tools.Visibility = Visibility.Collapsed;
         preview.Children.Add(tools);
+        var pressRing = new Border { BorderBrush = Brushes.White, BorderThickness = new Thickness(2),
+            CornerRadius = new CornerRadius(related ? 8 : 12), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        preview.Children.Add(pressRing);
+        card.RenderTransformOrigin = new Point(.5,.5);
+        void Press(bool down)
+        {
+            pressRing.Visibility = down ? Visibility.Visible : Visibility.Collapsed;
+            card.RenderTransform = down ? R<ScaleTransform>("PressedScale") : Transform.Identity;
+        }
+        card.MouseLeftButtonDown += (_, _) => { if (!tools.IsMouseOver) Press(true); };
+        card.PreviewMouseLeftButtonUp += (_, _) => Press(false);
+        card.MouseLeave += (_, _) => Press(false);
+        card.Unloaded += (_, _) => Press(false);
         card.Children.Add(preview);
         var details = new DockPanel { Margin = Gap(top: 12), Height = double.NaN };
         var avatar = Block("Surface", D("AvatarSize"), D("AvatarSize"), true);

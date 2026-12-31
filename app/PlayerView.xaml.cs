@@ -564,7 +564,9 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         }
         MiniPlay.ToolTip = Play.ToolTip = ended ? "Смотреть снова" : paused ? "Воспроизвести (K)" : "Пауза (K)";
         Captions.IsEnabled = SubtitleUrl != null;
-        Captions.Background = (Brush)FindResource(captions && SubtitleUrl != null ? "Secondary" : "TransparentBrush");
+        bool cc = captions && SubtitleUrl != null;
+        Captions.Background = cc ? Brushes.White : Brushes.Transparent;
+        Captions.Foreground = cc ? Brushes.Black : Brushes.White;
     }
 
     private void SetSpeed(double value)

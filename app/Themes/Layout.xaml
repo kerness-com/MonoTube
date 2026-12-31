@@ -159,8 +159,10 @@
       <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
      </Border>
      <ControlTemplate.Triggers>
-      <Trigger Property="IsChecked" Value="True"><Setter Property="FontWeight" Value="Bold"/><Setter TargetName="Item" Property="Background" Value="{DynamicResource Secondary}"/></Trigger>
-      <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource SurfaceHover}"/></Trigger>
+      <Trigger Property="IsChecked" Value="True"><Setter Property="FontWeight" Value="Bold"/><Setter TargetName="Item" Property="Background" Value="White"/><Setter Property="Foreground" Value="Black"/></Trigger>
+      <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsHighlighted" Value="True"/><Condition Property="IsChecked" Value="False"/></MultiTrigger.Conditions>
+       <Setter TargetName="Item" Property="Background" Value="{DynamicResource SurfaceHover}"/>
+      </MultiTrigger>
       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>

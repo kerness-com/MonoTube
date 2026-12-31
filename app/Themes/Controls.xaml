@@ -101,15 +101,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Face" RenderTransformOrigin=".5,.5">
-                        <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
-                        <Grid.Triggers>
-                            <EventTrigger RoutedEvent="PreviewMouseLeftButtonDown">
-                                <BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To=".96" Duration="0:0:0.12" AutoReverse="True"/>
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To=".96" Duration="0:0:0.12" AutoReverse="True"/>
-                                </Storyboard></BeginStoryboard>
-                            </EventTrigger>
-                        </Grid.Triggers>
+
                         <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource ButtonRadius}"/>
                         <Border Background="{TemplateBinding BorderBrush}" CornerRadius="{StaticResource ButtonRadius}"
                                 Opacity="0" IsHitTestVisible="False" local:Theme.Hover="{TemplateBinding IsMouseOver}"/>
@@ -122,8 +114,14 @@
                             <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </StackPanel>
 
+                        <Border x:Name="PressRing" BorderBrush="{TemplateBinding Foreground}" BorderThickness="2"
+                                IsHitTestVisible="False" CornerRadius="8" Visibility="Collapsed"/>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="PressRing" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Face" Property="RenderTransform" Value="{StaticResource PressedScale}"/>
+                        </Trigger>
                         <Trigger Property="local:Theme.Icon" Value="{x:Null}">
                             <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
@@ -170,15 +168,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Face" Background="Transparent" RenderTransformOrigin=".5,.5">
-                        <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
-                        <Grid.Triggers>
-                            <EventTrigger RoutedEvent="PreviewMouseLeftButtonDown">
-                                <BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To=".96" Duration="0:0:0.12" AutoReverse="True"/>
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To=".96" Duration="0:0:0.12" AutoReverse="True"/>
-                                </Storyboard></BeginStoryboard>
-                            </EventTrigger>
-                        </Grid.Triggers>
+
                         <Border x:Name="Pill" CornerRadius="8" Background="{TemplateBinding Background}"/>
                         <Border x:Name="Hover" CornerRadius="8" Background="{TemplateBinding BorderBrush}" Opacity="0"
                                 local:Theme.Hover="{TemplateBinding IsMouseOver}"/>
@@ -191,8 +181,14 @@
                             </Viewbox>
                             <ContentPresenter VerticalAlignment="Center"/>
                         </StackPanel>
+                        <Border x:Name="PressRing" BorderBrush="{TemplateBinding Foreground}" BorderThickness="2"
+                                IsHitTestVisible="False" CornerRadius="8" Visibility="Collapsed"/>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="PressRing" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Face" Property="RenderTransform" Value="{StaticResource PressedScale}"/>
+                        </Trigger>
                         <Trigger Property="Tag" Value="play">
                             <Setter TargetName="Outline" Property="Fill" Value="{Binding Foreground,RelativeSource={RelativeSource TemplatedParent}}"/>
                             <Setter TargetName="Outline" Property="StrokeThickness" Value="0"/>
@@ -232,8 +228,8 @@
         <Setter Property="Height" Value="36"/>
     </Style>
     <Style x:Key="ActiveChip" TargetType="Button" BasedOn="{StaticResource HomeChip}">
-        <Setter Property="Background" Value="{DynamicResource Primary}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="Background" Value="White"/>
+        <Setter Property="Foreground" Value="Black"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 </ResourceDictionary>
