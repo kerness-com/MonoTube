@@ -44,8 +44,6 @@ public partial class AccountWindow
 
         var frame = new Grid { Background = R<Brush>("VideoBlack") };
         var surround = new Grid();
-        if (prefs.Glow) surround.Effect = new System.Windows.Media.Effects.DropShadowEffect
-            { Color = Color.FromRgb(47,111,143), ShadowDepth = 0, BlurRadius = 80, Opacity = .28 };
         surround.Children.Add(frame);
         main.Children.Add(surround);
         viewport = frame;

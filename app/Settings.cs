@@ -113,7 +113,6 @@ public partial class AccountWindow
         Row("Тема", Choice(["Dark", "Oled", "Light"], prefs.Theme,
             x => x == "Light" ? "Светлая" : x == "Oled" ? "OLED" : "Тёмная",
             x => { prefs.Theme = x; Theme.Apply(x); }), "Цвет фона приложения");
-        Row("Подсветка плеера", Toggle(prefs.Glow, x => prefs.Glow = x), "Мягкий свет цвета кадра");
         Section("Спонсоры");
         Row("Пропускать автоматически", Toggle(prefs.Sponsors, x => prefs.Sponsors = x), "SponsorBlock, затем анализ субтитров");
         Row("Ключ Gemini", ButtonFor("Изменить", EditGeminiKey, "PillButton"), "Хранится в Windows Credential Manager");

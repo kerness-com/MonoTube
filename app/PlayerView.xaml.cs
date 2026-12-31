@@ -34,7 +34,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     public bool IsMini
     {
         get => mini;
-        set { mini = value; Reveal(); }
+        set { mini = value; AmbientLayers(); Reveal(); }
     }
 
     public bool IsFullScreen
@@ -43,6 +43,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         set
         {
             fullscreen = value;
+            AmbientLayers();
             Theater.Visibility = VisibleIf(!value);
             Theme.SetIcon(Fullscreen, Geometry.Parse(value ? "M4 9h5V4M15 4v5h5M20 15h-5v5M9 20v-5H4" : "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"));
             Shade.CornerRadius = value ? default : new CornerRadius(0,0,12,12);
@@ -85,6 +86,9 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Mini.Click += (_, _) => ToggleMini?.Invoke();
         Restore.Click += (_, _) => ToggleMini?.Invoke();
         Dismiss.Click += (_, _) => CloseMini?.Invoke();
+        Ambient.Click += (_, _) => ToggleAmbient();
+        Loaded += (_, _) => AmbientLayers();
+        Unloaded += (_, _) => AmbientLayers();
         Captions.Click += (_, _) => ToggleCaptions();
         Options.Click += (_, _) => Choose(Options,
             new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed) }
@@ -199,6 +203,9 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         if (!tracks.ContainsKey(language)) language = originalLanguage;
         if (tracks.Count > 1 && tracks.TryGetValue(language, out string? track))
             source = new PlayerResolver.Media(source.Video, track, source.Subtitle, storyboard);
+        lastDrops = -1;
+        nextSample = 0;
+        sampleInterval = 250;
         engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
         UpdateButtons();
     }
@@ -249,6 +256,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         }
         if (!current.Loaded || scrubbing || current.Buffering) return;
         position = resume = current.Position;
+        if (ambient) SampleAmbient(current);
         DrawProgress();
         if (duration <= 0 || paused) return;
         CheckSponsors();
@@ -289,6 +297,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     public void Dispose()
     {
         disposed = true;
+        AmbientLayers();
         sponsorRequest?.Cancel();
         sponsorRequest?.Dispose();
         PresentationSource.RemoveSourceChangedHandler(this, SourceChanged);

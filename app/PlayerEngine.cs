@@ -4,7 +4,7 @@ using System.Windows;
 
 namespace MonoTube;
 
-internal sealed class PlayerEngine : IDisposable
+internal sealed partial class PlayerEngine : IDisposable
 {
     private const string Dll = "libmpv-2";
     private const int Flag = 3, Double = 5;
@@ -18,7 +18,7 @@ internal sealed class PlayerEngine : IDisposable
     [DllImport(Dll)] private static extern void mpv_terminate_destroy(nint handle);
     private readonly nint handle;
     private readonly PlayerHost host;
-    private bool disposed;
+    private volatile bool disposed;
     internal double Position { get; private set; }
     internal double Duration { get; private set; }
     internal double Buffered { get; private set; }
@@ -160,7 +160,7 @@ internal sealed class PlayerEngine : IDisposable
         // it tears down the video output, and retain its parent until it finishes.
         _ = Task.Run(() =>
         {
-            mpv_terminate_destroy(handle);
+            lock (frameLock) mpv_terminate_destroy(handle);
             host.Dispatcher.BeginInvoke(host.Dispose);
         });
     }

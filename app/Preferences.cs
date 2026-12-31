@@ -18,7 +18,6 @@ internal sealed class Preferences
     public bool Sponsors { get; set; } = true;
     public Dictionary<string, Mark> Resume { get; set; } = [];
     public WatchStats Stats { get; set; } = new();
-    public bool Glow { get; set; } = true;
     public HashSet<string> Hidden { get; set; } = [];
     public string[] Searches { get; set; } = [];
 
