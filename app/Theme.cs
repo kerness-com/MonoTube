@@ -13,6 +13,7 @@ public static partial class Theme
         {
             "oled" => "Oled",
             "light" => "Light",
+            "claude" => "Claude",
             _ => "Dark"
         };
         // Replace only the application palette. A player can merge Dark.xaml locally.

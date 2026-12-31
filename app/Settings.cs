@@ -113,8 +113,8 @@ public partial class AccountWindow
             return button;
         }
         Section("Внешний вид");
-        Row("Тема", Choice(["Dark", "Oled", "Light"], prefs.Theme,
-            x => x == "Light" ? "Светлая" : x == "Oled" ? "OLED" : "Тёмная",
+        Row("Тема", Choice(["Dark", "Oled", "Light", "Claude"], prefs.Theme,
+            x => x == "Light" ? "Светлая" : x == "Oled" ? "OLED" : x == "Claude" ? "Claude" : "Тёмная",
             x => { prefs.Theme = x; Theme.Apply(x); }), "Цвет фона приложения");
         Section("Спонсоры");
         Row("Пропускать автоматически", Toggle(prefs.Sponsors, x => prefs.Sponsors = x), "SponsorBlock, затем анализ субтитров");

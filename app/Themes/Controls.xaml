@@ -28,7 +28,8 @@
     <Duration x:Key="MenuDuration">0:0:0.160</Duration>
     <QuadraticEase x:Key="EaseOut" EasingMode="EaseOut"/>
 
-    <FontFamily x:Key="UiFont">Segoe UI Variable, Segoe UI</FontFamily>
+    <FontFamily x:Key="UiFont">Segoe UI Variable, Segoe UI, Segoe UI Emoji</FontFamily>
+    <FontFamily x:Key="HeadingFont">Segoe UI Variable, Segoe UI</FontFamily>
     <sys:Double x:Key="IconSize">20</sys:Double>
     <sys:Double x:Key="PlayerIconSize">24</sys:Double>
     <sys:Double x:Key="BodySize">16</sys:Double>
@@ -66,6 +67,7 @@
         <Setter Property="LineHeight" Value="20"/>
     </Style>
     <Style x:Key="H2" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+        <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="FontSize" Value="24"/>
         <Setter Property="LineHeight" Value="32"/>
