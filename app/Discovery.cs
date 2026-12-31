@@ -12,7 +12,6 @@ public partial class AccountWindow
     private readonly List<Video> loadedVideos = [];
     private readonly Queue<Video> queue = [];
     private int filter;
-    private WrapPanel? liveGrid;
     private readonly Dictionary<Video, FrameworkElement> feedCards = [];
 
     private static string ShortViews(string value) => Regex.Replace(value, @"\s*(просмотр\w*|views?)$", "", RegexOptions.IgnoreCase);
@@ -114,21 +113,8 @@ public partial class AccountWindow
             }
             ((StackPanel)resumeGrid.Parent).Visibility = excluded.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
-        if (liveGrid != null)
-        {
-            liveGrid.Children.Clear();
-            if (!prefs.ShowStreams)
-            {
-                ((StackPanel)((ScrollViewer)liveGrid.Parent).Parent).Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                foreach (var video in loadedVideos.Where(v => v.Live && Allowed(v))) liveGrid.Children.Add(FeedCard(video));
-                ((StackPanel)((ScrollViewer)liveGrid.Parent).Parent).Visibility = liveGrid.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            }
-        }
         int index = 0;
-        foreach (var video in Selected(loadedVideos.Where(v => (liveGrid == null || !v.Live) && Allowed(v) && !excluded.Contains(v.Id))))
+        foreach (var video in Selected(loadedVideos.Where(v => Allowed(v) && !excluded.Contains(v.Id))))
         {
             var card = FeedCard(video);
             if (index >= results.Children.Count || results.Children[index] != card)

@@ -69,7 +69,7 @@ public partial class AccountWindow
         favorite.Children.Add(Heading("Новое от любимых каналов"));
         var favoriteGrid = HomeGrid();
         var favoriteItems = data.Items
-            .Where(v => v.Id.Length > 0 && !v.Live)
+            .Where(v => v.Id.Length > 0)
             .GroupBy(v => v.ChannelId == "" ? v.Channel : v.ChannelId)
             .OrderByDescending(g => g.Count())
             .SelectMany(g => g.Take(1))
@@ -155,10 +155,10 @@ public partial class AccountWindow
         var thumb = Block("Surface");
         if (related) thumb.CornerRadius = new CornerRadius(8);
         preview.Children.Add(thumb);
-        if (item.Duration != "" || item.Live)
+        if (item.Duration != "")
         {
             var time = new Border { Background = R<Brush>("TimeBg"), Padding = Gap(4, 0, 4), Margin = Gap(8, 8, 8, 8),
-                CornerRadius = R<CornerRadius>("LabelRadius"), Child = Label(item.Live ? "В эфире" : item.Duration, "Caption", "White"),
+                CornerRadius = R<CornerRadius>("LabelRadius"), Child = Label(item.Duration, "Caption", "White"),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
             if (home)
             {
@@ -167,7 +167,6 @@ public partial class AccountWindow
                 time.CornerRadius = new CornerRadius(6);
                 ((TextBlock)time.Child).FontSize = 13;
             }
-            if (item.Live) time.Background = Brushes.Firebrick;
             preview.Children.Add(time);
         }
         double progress = Progress(item);

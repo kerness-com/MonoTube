@@ -31,7 +31,12 @@ internal sealed record Comment(string Author, string Avatar, string Date, string
 
 internal sealed record Feed
 {
-    public Video[] Items { get; init; } = [];
+    // Both API responses and persisted home previews pass through this setter.
+    public Video[] Items
+    {
+        get;
+        init => field = value.Where(item => !item.Live).ToArray();
+    } = [];
     public string Continuation { get; init; } = "";
     public string Title { get; init; } = "";
     public string Description { get; init; } = "";

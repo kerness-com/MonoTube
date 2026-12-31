@@ -16,7 +16,6 @@ internal sealed class Preferences
     public bool ContinuePlayback { get; set; } = true;
     public bool AutoPlay { get; set; }
     public bool Sponsors { get; set; } = true;
-    public bool ShowStreams { get; set; }
     public Dictionary<string, Mark> Resume { get; set; } = [];
     public WatchStats Stats { get; set; } = new();
     public HashSet<string> Hidden { get; set; } = [];
