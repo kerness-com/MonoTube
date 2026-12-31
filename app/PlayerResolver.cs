@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -11,6 +12,7 @@ internal static class PlayerResolver
         internal Dictionary<string, string[]> Captions { get; init; } = [];
         internal double[] Chapters { get; init; } = [];
         internal Dictionary<string, string> Tracks { get; init; } = [];
+        internal string Original { get; init; } = "";
         internal string Video => video;
         internal string? Audio => audio;
         internal string? Subtitle => subtitle;
@@ -105,11 +107,17 @@ internal static class PlayerResolver
                     && f.TryGetProperty("protocol", out var protocol) && protocol.GetString() == "https"
                     && f.TryGetProperty("language", out var lang) && lang.GetString() is { Length: > 0 } language
                     && Trusted(Url(f), ".googlevideo.com")) tracks[language] = Url(f);
+        var original = OriginalLanguage(root);
+        if (!tracks.ContainsKey(original))
+            original = tracks.Keys.FirstOrDefault(k => k.Split('-')[0] == original.Split('-')[0]) ?? "";
+        tracks = tracks.OrderBy(t => t.Key == original ? 0 : t.Key.Split('-')[0] == "ru" ? 1 : 2)
+            .ThenBy(t => LanguageName(t.Key)).ToDictionary();
         var captions = Subtitles(root);
         return (0, new Media(urls[0], urls.ElementAtOrDefault(1), captions.Values.FirstOrDefault()?.FirstOrDefault(), Preview(root))
         {
             Captions = captions,
             Tracks = tracks,
+            Original = original,
             Chapters = root.TryGetProperty("chapters", out var chapters) && chapters.ValueKind == JsonValueKind.Array
                 ? chapters.EnumerateArray().Where(c => c.TryGetProperty("start_time", out var t) && t.ValueKind == JsonValueKind.Number)
                     .Select(c => c.GetProperty("start_time").GetDouble()).ToArray() : []
@@ -123,6 +131,18 @@ internal static class PlayerResolver
 
     private static string Url(JsonElement entry) =>
         entry.TryGetProperty("url", out var url) ? url.GetString() ?? "" : "";
+
+    internal static string LanguageName(string code)
+    {
+        try
+        {
+            var culture = CultureInfo.GetCultureInfo(code);
+            string name = culture.NativeName;
+            if (string.IsNullOrEmpty(name) || name == code) return "Другая дорожка";
+            return culture.TextInfo.ToUpper(name[..1]) + name[1..];
+        }
+        catch (CultureNotFoundException) { return "Другая дорожка"; }
+    }
 
     private static string OriginalLanguage(JsonElement root)
     {

@@ -21,7 +21,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     private PlayerEngine? engine;
     private double[] chapters = [];
     private Dictionary<string, string> tracks = [];
-    private string language = "Авто";
+    private string language = "", originalLanguage = "";
     private CancellationTokenSource? request;
     private string videoId = "";
     private int quality;
@@ -87,13 +87,14 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Dismiss.Click += (_, _) => CloseMini?.Invoke();
         Captions.Click += (_, _) => ToggleCaptions();
         Options.Click += (_, _) => Choose(Options,
-            new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed), "Звук · " + language },
+            new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed) }
+                .Concat(tracks.Count > 1 ? ["Звук · " + AudioLabel(language)] : Array.Empty<string>()).ToArray(),
             "", x => x, x => Dispatcher.InvokeAsync(() =>
             {
                 if (x.StartsWith("Качество")) Choose(Options, Qualities, quality, QualityText,
                     async q => { if (q != quality) { quality = q; await LoadAsync(position); } });
                 else if (x.StartsWith("Скорость")) Choose(Options, Speeds, speed, SpeedText, SetSpeed);
-                else Choose(Options, tracks.Keys.Prepend("Авто").ToArray(), language, v => v, SwitchAudio);
+                else Choose(Options, tracks.Keys.ToArray(), language, AudioLabel, SwitchAudio);
             }));
         Retry.Click += async (_, _) =>
         {
@@ -129,6 +130,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     public Task PlayAsync(string id, int quality, double speed, double startSeconds)
     {
         videoId = id;
+        language = "";
         this.quality = Qualities.Contains(quality) ? quality : 0;
         this.speed = double.IsFinite(speed) ? Math.Clamp(speed, .25, 2) : 1;
         paused = captions = false;
@@ -190,13 +192,13 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             sponsorRequest = new();
             _ = LoadSponsors(videoId, sponsorRequest.Token);
         }
-        originalAudio = source.Audio;
+        originalLanguage = source.Original;
         storyboard = source.Preview;
         chapters = source.Chapters;
         tracks = source.Tracks;
-        if (tracks.TryGetValue(language, out string? track))
+        if (!tracks.ContainsKey(language)) language = originalLanguage;
+        if (tracks.Count > 1 && tracks.TryGetValue(language, out string? track))
             source = new PlayerResolver.Media(source.Video, track, source.Subtitle, storyboard);
-        else language = "Авто";
         engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
         UpdateButtons();
     }
@@ -347,7 +349,15 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         UpdateButtons();
     }
 
-    private string? originalAudio;
+    private string AudioLabel(string code)
+    {
+        if (code == "") return "По умолчанию";
+        string lang = code.Split('-')[0];
+        bool regional = tracks.Keys.Count(k => k.Split('-')[0] == lang) > 1;
+        string name = PlayerResolver.LanguageName(regional ? code : lang);
+        return originalLanguage == "" ? name : name + (code == originalLanguage ? " — оригинал" : " — дубляж");
+    }
+
     private Dictionary<string,string[]> captionTracks = [];
     private string captionName = "";
     private readonly List<string> subtitleFiles = [];
@@ -356,8 +366,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     private void SwitchAudio(string selected)
     {
         if (language == selected || engine is not { Loaded:true }) return;
-        string? url = selected == "Авто" ? originalAudio : tracks.GetValueOrDefault(selected);
-        if (url == null) { Failed?.Invoke("Дорожка недоступна"); return; }
+        if (!tracks.ContainsKey(selected)) { Failed?.Invoke("Дорожка недоступна"); return; }
         // Open both streams at the same timestamp. Adding another demuxer to
         // the playing file can leave the video waiting on the old audio clock.
         language = selected;
