@@ -14,17 +14,13 @@ public partial class AccountWindow
 
     private async Task Front(Feed data, CancellationToken token)
     {
-        var body = new StackPanel { Margin = new Thickness(32, 8, 32, 48) };
+        var body = new StackPanel { Margin = new Thickness(48, 8, 48, 48) };
         Page.Children.Add(body);
         Filters(body);
         TextBlock Heading(string text)
         {
             var label = Label(text, "H2");
-            label.FontWeight = FontWeights.Bold;
-            label.FontSize = 20;
-            label.LineHeight = 28;
             label.Margin = Gap(bottom: 16);
-            label.RenderTransform = new TranslateTransform(0, -3);
             return label;
         }
         var resume = new StackPanel { Visibility = Visibility.Collapsed, Margin = Gap(bottom: 8) };
@@ -53,16 +49,17 @@ public partial class AccountWindow
         if (token.IsCancellationRequested) return;
         resumeItems = candidates.Concat(data.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 98))
             .DistinctBy(v => v.Id).ToArray();
-        double previousWidth = -1;
+        var previousLayout = (Width: -1d, Columns: 0);
         Responsive(() =>
         {
-            if (CardWidth == previousWidth) return;
-            previousWidth = CardWidth;
+            var layout = (CardWidth, HomeColumns);
+            if (layout == previousLayout) return;
+            previousLayout = layout;
             ShowVideos();
         });
     }
 
-    private int HomeColumns => Math.Max(1, (int)((ActualWidth - 48) / 306));
+    private int HomeColumns => Math.Max(1, (int)((ActualWidth - 2 * Edge + 16) / 306));
 
     private double Progress(Video item) => prefs.Resume.TryGetValue(item.Id, out var mark) && mark.Duration > 0
         ? Math.Clamp(mark.Seconds * 100 / mark.Duration, 0, 100) : Math.Clamp(item.Progress, 0, 100);
@@ -92,7 +89,7 @@ public partial class AccountWindow
                 time.Background = new SolidColorBrush(Color.FromArgb(204, 0, 0, 0));
                 time.Padding = new Thickness(6, 0, 6, 0);
                 time.CornerRadius = new CornerRadius(6);
-                ((TextBlock)time.Child).FontSize = 12;
+                ((TextBlock)time.Child).FontSize = 13;
             }
             preview.Children.Add(time);
         }
@@ -120,9 +117,9 @@ public partial class AccountWindow
         var title = Label(item.Title);
         title.TextWrapping = TextWrapping.Wrap;
         title.FontWeight = FontWeights.SemiBold;
-        title.FontSize = 15;
-        title.LineHeight = 20;
-        title.MaxHeight = 40;
+        title.FontSize = 16;
+        title.LineHeight = 24;
+        title.Height = 48;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.Margin = new Thickness(0, 0, 0, home ? 2 : 4);
         lines.Children.Add(title);
@@ -161,7 +158,7 @@ public partial class AccountWindow
         else Responsive(SizeCard);
         void Zoom(bool hover)
         {
-            preview.Effect = hover ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, Opacity = .4 } : null;
+            preview.Effect = hover ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 36, Opacity = .45, Direction = 270, ShadowDepth = 14 } : null;
             title.Opacity = home || hover ? 1 : .94;
             Panel.SetZIndex(card, hover ? 1 : 0);
             tools.Visibility = hover ? Visibility.Visible : Visibility.Collapsed;

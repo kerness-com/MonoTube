@@ -78,7 +78,7 @@ public partial class AccountWindow : Window
     private Panel? results;
     private readonly HashSet<string> displayed = [];
     private readonly List<Action> resize = [];
-    private double Edge => route.Kind == "home" ? 32 : ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
+    private double Edge => route.Kind == "home" ? 48 : ((Thickness)FindResource(compact ? "PageMarginCompact" : "PageMargin")).Left;
     private double CardWidth
     {
         get

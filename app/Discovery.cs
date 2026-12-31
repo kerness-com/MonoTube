@@ -48,8 +48,6 @@ public partial class AccountWindow
         var chips = new WrapPanel { Margin = Gap(bottom: 16) };
         string[] labels = ["Все", "Недавно загруженные", "Сегодня", "За неделю", "Популярные", "Непросмотренные", "Короткие", "Длинные"];
         string StyleFor(int i) => home ? i == filter ? "ActiveChip" : "HomeChip" : i == filter ? "PrimaryButton" : "SecondaryButton";
-        // Preserve the reference widths across DirectWrite font versions.
-        int[] chipWidths = [54, 183, 85, 102, 0, 158, 93, 90];
         foreach (var index in Enumerable.Range(0, labels.Length))
         {
             if (home && index == 4) continue;
@@ -60,8 +58,7 @@ public partial class AccountWindow
                 ShowVideos();
             }, StyleFor(index));
             chip.Tag = index;
-            if (home) chip.Width = chipWidths[index];
-            else chip.Padding = Gap(12,0,12);
+            if (!home) chip.Padding = Gap(12,0,12);
             chip.Height = 34;
             chip.FontSize = 14;
             chip.Margin = Gap(right: 8, bottom: 8);
