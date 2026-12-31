@@ -20,7 +20,6 @@
     <Thickness x:Key="FocusThickness">2</Thickness>
     <Thickness x:Key="FocusMargin">-4</Thickness>
     <CornerRadius x:Key="FocusRadius">12</CornerRadius>
-    <ScaleTransform x:Key="PressedScale" ScaleX="0.98" ScaleY="0.98"/>
     <sys:Double x:Key="DisabledOpacity">0.5</sys:Double>
 
     <Duration x:Key="ButtonHoverDuration">0:0:0.120</Duration>
@@ -100,7 +99,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Face" RenderTransformOrigin=".5,.5">
+                    <Grid x:Name="Face" local:Theme.Pressed="{TemplateBinding IsPressed}" RenderTransformOrigin=".5,.5">
 
                         <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource ButtonRadius}"/>
                         <Border Background="{TemplateBinding BorderBrush}" CornerRadius="{StaticResource ButtonRadius}"
@@ -120,7 +119,6 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="PressRing" Property="Visibility" Value="Visible"/>
-                            <Setter TargetName="Face" Property="RenderTransform" Value="{StaticResource PressedScale}"/>
                         </Trigger>
                         <Trigger Property="local:Theme.Icon" Value="{x:Null}">
                             <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/>
@@ -167,7 +165,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Face" Background="Transparent" RenderTransformOrigin=".5,.5">
+                    <Grid x:Name="Face" local:Theme.Pressed="{TemplateBinding IsPressed}" Background="Transparent" RenderTransformOrigin=".5,.5">
 
                         <Border x:Name="Pill" CornerRadius="8" Background="{TemplateBinding Background}"/>
                         <Border x:Name="Hover" CornerRadius="8" Background="{TemplateBinding BorderBrush}" Opacity="0"
@@ -187,7 +185,6 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="PressRing" Property="Visibility" Value="Visible"/>
-                            <Setter TargetName="Face" Property="RenderTransform" Value="{StaticResource PressedScale}"/>
                         </Trigger>
                         <Trigger Property="Tag" Value="play">
                             <Setter TargetName="Outline" Property="Fill" Value="{Binding Foreground,RelativeSource={RelativeSource TemplatedParent}}"/>

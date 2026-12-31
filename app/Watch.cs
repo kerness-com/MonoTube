@@ -150,8 +150,10 @@ public partial class AccountWindow
                     "saveLater" => laterIds.Contains(item.Id),
                     _ => rating == kind
                 };
-                button.SetResourceReference(BackgroundProperty, active ? "Text" : "Surface2");
-                button.SetResourceReference(ForegroundProperty, active ? "Bg" : "Text");
+                if (active) button.Background = Brushes.White;
+                else button.SetResourceReference(BackgroundProperty, "Surface2");
+                if (active) button.Foreground = Brushes.Black;
+                else button.SetResourceReference(ForegroundProperty, "Text");
                 if (kind == "subscribe") button.Content = subscribed ? "Вы подписаны" : label;
             }
             paints.Add(Paint);
@@ -173,6 +175,7 @@ public partial class AccountWindow
                         bool remove = rating == kind;
                         await Catalog.Get(remove ? "removeLike" : kind, id, token: token);
                         rating = remove ? "" : kind;
+                        if (rating == "like") Theme.Like(button);
                         Notify(remove ? "Оценка снята" : "Оценка сохранена");
                     }
                     foreach (var paint in paints) paint();

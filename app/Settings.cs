@@ -82,15 +82,18 @@ public partial class AccountWindow
             var knob = Block("OnPrimary", 16, 16, true);
             knob.CornerRadius = new CornerRadius(4);
             knob.Margin = new Thickness(3,0,3,0);
+            var travel = new System.Windows.Media.TranslateTransform();
+            knob.RenderTransform = travel;
+            knob.HorizontalAlignment = HorizontalAlignment.Left;
             track.Child = knob;
             button.Content = track;
-            void Paint()
+            void Paint(bool animate = false)
             {
-                knob.HorizontalAlignment = enabled ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+                Theme.SlideSwitch(travel, enabled, animate);
                 knob.SetResourceReference(BackgroundProperty, enabled ? "OnPrimary" : "Text");
                 track.SetResourceReference(BackgroundProperty, enabled ? "Primary" : "SurfaceHover");
             }
-            button.Click += (_, _) => { changed(enabled = !enabled); Paint(); prefs.Save(); };
+            button.Click += (_, _) => { changed(enabled = !enabled); Paint(true); prefs.Save(); };
             Paint();
             return button;
         }

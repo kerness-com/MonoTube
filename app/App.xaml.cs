@@ -10,6 +10,8 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ContextMenu),
+            System.Windows.Controls.ContextMenu.OpenedEvent, new RoutedEventHandler(Theme.GrowMenu));
         try
         {
             if (Native.monotube_abi() != 1 || Native.mpv_client_api_version() >> 16 != 2

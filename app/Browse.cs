@@ -116,7 +116,7 @@ public partial class AccountWindow
         void Press(bool down)
         {
             pressRing.Visibility = down ? Visibility.Visible : Visibility.Collapsed;
-            card.RenderTransform = down ? R<ScaleTransform>("PressedScale") : Transform.Identity;
+            Theme.SetPressed(card, down);
         }
         card.MouseLeftButtonDown += (_, _) => { if (!tools.IsMouseOver) Press(true); };
         card.PreviewMouseLeftButtonUp += (_, _) => Press(false);
@@ -206,7 +206,8 @@ public partial class AccountWindow
         var token = scope.Token;
         card.Loaded += (_, _) =>
         {
-            Fade(card, 0, 1, "MenuDuration");
+            int index = card.Parent is Panel panel ? panel.Children.IndexOf(card) : 0;
+            Theme.Rise(card, index % HomeColumns);
             Pictures.Fill(thumb, item.Thumbnail, related ? 300 : 560, token);
             if (!related) Pictures.Fill(avatar, item.Avatar, 64, token);
         };
@@ -252,7 +253,6 @@ public partial class AccountWindow
         card.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.OriginalSource == card) Open(item); };
         var menu = new ContextMenu { Style = R<Style>("CardMenu") };
         menu.SetResourceReference(ForegroundProperty, "Text");
-        menu.Opened += (_, _) => Fade(menu, 0, 1, "MenuDuration");
         void Option(string name, Action action, string? icon = null)
         {
             var option = new MenuItem { Header = name, Height = 36, Padding = new Thickness(12, 0, 12, 0) };

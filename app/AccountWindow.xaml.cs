@@ -367,7 +367,7 @@ public partial class AccountWindow : Window
         Page.Margin = R<Thickness>("HeaderInset");
         UpdateNav();
         UpdateNetwork();
-        Fade(Page, 0, 1);
+        Theme.Rise(Page);
         try
         {
             if (next.Kind == "profile") { ShowProfile(); return; }

@@ -5,7 +5,7 @@ using System.Windows.Media.Animation;
 
 namespace MonoTube;
 
-public static class Theme
+public static partial class Theme
 {
     public static void Apply(string name)
     {
