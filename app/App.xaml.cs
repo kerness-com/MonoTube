@@ -10,6 +10,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        CrashLog.Install(this);
         EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ContextMenu),
             System.Windows.Controls.ContextMenu.OpenedEvent, new RoutedEventHandler(Theme.GrowMenu));
         try

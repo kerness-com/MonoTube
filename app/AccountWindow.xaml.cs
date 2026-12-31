@@ -509,6 +509,15 @@ public partial class AccountWindow : Window
     private async void Scrolled(object sender, ScrollChangedEventArgs e)
     {
         if (e.OriginalSource != Scroller) return;
+        try
+        {
+            var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MonoTube-v2", "scroll.csv");
+            Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+            File.AppendAllText(log,
+                $"{DateTime.Now:HH:mm:ss.fff},{Math.Round(Scroller.VerticalOffset, 2).ToString(System.Globalization.CultureInfo.InvariantCulture)},{Math.Round(Header.TranslatePoint(default, this).Y, 2).ToString(System.Globalization.CultureInfo.InvariantCulture)}{Environment.NewLine}");
+        }
+        catch { }
         if (pendingResume != null && Scroller.VerticalOffset == 0 && e.VerticalChange < 0)
         {
             resumeItems = pendingResume;
