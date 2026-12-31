@@ -40,6 +40,8 @@ public partial class AccountWindow
         else BeginPlayback(item, frame);
         var body = Body();
         var name = Label(item.Title, "H1");
+        name.FontSize = 22;
+        name.LineHeight = 30;
         name.TextWrapping = TextWrapping.Wrap;
         name.Margin = Gap(bottom: 16);
         body.Children.Add(name);
@@ -76,7 +78,13 @@ public partial class AccountWindow
         var channel = Line(person);
         void AddAction(Panel parent, string label, string kind, string id)
         {
-            var button = ButtonFor(label, () => { }, "SecondaryButton");
+            var button = ButtonFor(label, () => { }, kind == "subscribe" ? "PrimaryButton" : "SecondaryButton",
+                kind switch { "like" => "thumb_like", "dislike" => "thumb_dislike", "saveLater" => "clock", _ => "add" });
+            button.Height = 36;
+            button.FontSize = 14;
+            button.Padding = Gap(12,0,12);
+            System.Windows.Automation.AutomationProperties.SetName(button, kind switch
+            { "like" => "Нравится", "dislike" => "Не нравится", _ => label });
             button.Margin = Gap(right: 8, bottom: 8);
             button.Click += async (_, _) =>
             {
@@ -84,7 +92,10 @@ public partial class AccountWindow
                 try
                 {
                     await Catalog.Get(kind, id, token: token);
-                    Notify(label + " — готово");
+                    button.SetResourceReference(BackgroundProperty, "Primary");
+                    button.SetResourceReference(ForegroundProperty, "OnPrimary");
+                    if (kind == "subscribe") button.Content = "Вы подписаны";
+                    Notify("Действие выполнено");
                 }
                 catch (OperationCanceledException) { }
                 catch { Notify("Не удалось выполнить действие «" + label + "»"); }
@@ -93,20 +104,82 @@ public partial class AccountWindow
             parent.Children.Add(button);
         }
         if (channelId != "") AddAction(channel, "Подписаться", "subscribe", channelId);
-        var toolbar = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        AddAction(toolbar, "Нравится", "like", item.Id);
-        AddAction(toolbar, "Не нравится", "dislike", item.Id);
-        AddAction(toolbar, "Смотреть позже", "saveLater", item.Id);
-        toolbar.Children.Add(ButtonFor("Мини-плеер", ToggleMini, icon: "picture_in_picture"));
+        var toolbar = Line();
+        toolbar.VerticalAlignment = VerticalAlignment.Center;
+        var rating = Line();
+        AddAction(rating, data.Likes, "like", item.Id);
+        AddAction(rating, "", "dislike", item.Id);
+        foreach (Button button in rating.Children)
+        {
+            button.Background = Brushes.Transparent;
+            button.Margin = default;
+            if (button.Content is "") button.Content = null;
+        }
+        rating.Children.Insert(1, Block("BorderBrush", 1, 20));
+        var capsule = Block("Secondary");
+        capsule.CornerRadius = new CornerRadius(18);
+        capsule.Margin = Gap(right: 8, bottom: 8);
+        capsule.Child = rating;
+        toolbar.Children.Add(capsule);
+        AddAction(toolbar, "Позже", "saveLater", item.Id);
+        var extra = ButtonFor("Ещё", () => {}, "SecondaryButton", "more_horizontal");
+        extra.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = extra };
+            void Entry(string title, Action action)
+            {
+                var row = new MenuItem { Header = title };
+                row.Click += (_, _) => action();
+                menu.Items.Add(row);
+            }
+            Entry("Добавить в плейлист", () => ChoosePlaylist(item, extra));
+            Entry("Скачать", () => Download(item));
+            Entry("Открыть в браузере", () => OpenBrowser(item.Link));
+            menu.IsOpen = true;
+        };
+        foreach (var button in new[] { ButtonFor("Мини-плеер", ToggleMini, "SecondaryButton", "picture_in_picture"), extra })
+        {
+            button.Padding = Gap(12,0,12);
+            button.FontSize = 14;
+            button.Height = 36;
+            button.Margin = Gap(right: 8, bottom: 8);
+            toolbar.Children.Add(button);
+        }
         var controls = new WrapPanel();
         controls.Children.Add(channel);
         controls.Children.Add(toolbar);
         main.Children.Add(controls);
-        var description = Label(data.Description);
-        description.Margin = Gap(top: 24);
+        var box = Block("Surface");
+        box.Padding = Gap(16,12,16,12);
+        box.Margin = Gap(top: 16, bottom: 16);
+        var content = new StackPanel();
+        box.Child = content;
+        main.Children.Add(box);
+        var stats = Label(Video.Join(data.Views == "" ? item.Views : data.Views, data.Date == "" ? item.Date : data.Date), "Caption");
+        stats.FontWeight = FontWeights.SemiBold;
+        content.Children.Add(stats);
+        var description = Label("");
+        description.Margin = Gap(top: 8);
+        int offset = 0;
+        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(
+            data.Description, @"https?://[^\s<>]+|\b(?:\d{1,2}:)?\d{1,2}:[0-5]\d\b"))
+        {
+            description.Inlines.Add(data.Description[offset..match.Index]);
+            string value = match.Value;
+            var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(value));
+            link.SetResourceReference(ForegroundProperty, "Primary");
+            link.Click += (_, _) =>
+            {
+                if (value.StartsWith("http")) OpenBrowser(value);
+                else player?.Seek(value.Split(':').Aggregate(0, (n, part) => n * 60 + int.Parse(part)));
+            };
+            description.Inlines.Add(link);
+            offset = match.Index + value.Length;
+        }
+        description.Inlines.Add(data.Description[offset..]);
         description.TextWrapping = TextWrapping.Wrap;
         description.MaxHeight = D("DescriptionHeight");
-        main.Children.Add(description);
+        content.Children.Add(description);
         if (data.Description.Length > 0)
         {
             var expand = ButtonFor("Ещё", () => { });
@@ -117,7 +190,7 @@ public partial class AccountWindow
                 description.MaxHeight = collapsed ? double.PositiveInfinity : D("DescriptionHeight");
                 expand.Content = collapsed ? "Свернуть" : "Ещё";
             };
-            main.Children.Add(expand);
+            content.Children.Add(expand);
         }
         if (data.CommentsToken.Length > 0) Comments(main, item.Id, data.CommentsToken, token);
         var side = new StackPanel();
@@ -146,7 +219,43 @@ public partial class AccountWindow
 
     private void Comments(StackPanel parent, string id, string continuation, CancellationToken token)
     {
-        var block = new StackPanel();
+        var block = new StackPanel { MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left };
+        var comments = new List<Comment>();
+        bool newest = false;
+        void Render()
+        {
+            block.Children.Clear();
+            var sort = ButtonFor(newest ? "Сначала новые" : "Популярные", () => { newest = !newest; Render(); }, icon: "arrow_sort");
+            block.Children.Add(Line(Label($"Комментарии · {comments.Count}", "H2"), sort));
+            foreach (var entry in newest ? comments.OrderBy(c => Age(new Video { Date = c.Date })).ToList() : comments)
+            {
+                var row = new DockPanel { Margin = Gap(top: 24) };
+                var avatar = Block("Surface2", 36, 36, true);
+                avatar.VerticalAlignment = VerticalAlignment.Top;
+                avatar.Margin = Gap(right: 12);
+                Pictures.Fill(avatar, entry.Avatar, 72, token);
+                row.Children.Add(avatar);
+                var author = Label(entry.Author, "Caption");
+                author.FontWeight = FontWeights.SemiBold;
+                var date = Label("  " + entry.Date, "Caption", "TextSecondary");
+                author.FontSize = date.FontSize = 13;
+                var message = Label(entry.Body, "Caption");
+                message.LineHeight = 21;
+                message.TextWrapping = TextWrapping.Wrap;
+                message.MaxHeight = 84;
+                message.MouseLeftButtonUp += (_, _) => message.MaxHeight = message.MaxHeight == 84 ? double.PositiveInfinity : 84;
+                var text = new StackPanel();
+                text.Children.Add(Line(author, date));
+                text.Children.Add(message);
+                var likes = Label(entry.Likes, "Caption", "TextSecondary");
+                var icon = new System.Windows.Shapes.Path { Data = R<Geometry>("Icon.thumb_like"), Stretch = Stretch.Uniform,
+                    Width = 16, Height = 16, Margin = Gap(right: 8) };
+                icon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextSecondary");
+                text.Children.Add(Line(icon, likes, Label(entry.Replies == "" ? "" : "     Ответов · " + entry.Replies, "Caption", "Primary")));
+                row.Children.Add(text);
+                block.Children.Add(row);
+            }
+        }
         var more = ButtonFor("Комментарии", () => { }, "SecondaryButton");
         more.HorizontalAlignment = HorizontalAlignment.Left;
         more.Margin = Gap(top: 16);
@@ -159,14 +268,9 @@ public partial class AccountWindow
             {
                 var data = await Catalog.Get("comments", id, continuation, token);
                 if (token.IsCancellationRequested) return;
-                foreach (var text in data.Comments)
-                {
-                    var comment = Label(text);
-                    comment.TextWrapping = TextWrapping.Wrap;
-                    comment.Margin = Gap(top: 16);
-                    block.Children.Add(comment);
-                }
-                if (block.Children.Count == 0) block.Children.Add(Label("Комментариев пока нет"));
+                comments.AddRange(data.Entries);
+                Render();
+                if (comments.Count == 0) block.Children.Add(Label("Комментариев пока нет"));
                 more.Visibility = data.Continuation == "" || continuation == data.Continuation ? Visibility.Collapsed : Visibility.Visible;
                 more.Content = "Ещё";
                 continuation = data.Continuation;
@@ -174,6 +278,7 @@ public partial class AccountWindow
             catch { if (!token.IsCancellationRequested) Notify("Не удалось загрузить комментарии."); }
             finally { more.IsEnabled = true; }
         };
+        more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     private void BeginPlayback(Video item, Grid host)

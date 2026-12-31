@@ -24,6 +24,8 @@ internal sealed record Video
     public static string Join(params string[] fields) => string.Join(" · ", fields.Where(x => !string.IsNullOrWhiteSpace(x)));
 }
 
+internal sealed record Comment(string Author, string Avatar, string Date, string Body, string Likes, string Replies);
+
 internal sealed record Feed
 {
     public Video[] Items { get; init; } = [];
@@ -35,6 +37,10 @@ internal sealed record Feed
     public string Subscribers { get; init; } = "";
     public string Channel { get; init; } = "";
     public string ChannelId { get; init; } = "";
+    public Comment[] Entries { get; init; } = [];
+    public string Views { get; init; } = "";
+    public string Date { get; init; } = "";
+    public string Likes { get; init; } = "";
     public string[] Comments { get; init; } = [];
     public string CommentsToken { get; init; } = "";
     public bool? Subscribed { get; init; }

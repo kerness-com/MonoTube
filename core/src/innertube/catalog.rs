@@ -225,6 +225,7 @@ pub(super) fn parse(kind: &str, source: &Value) -> Result<Value, Failure> {
     let contents = &source["contents"];
     if kind == "comments" {
         let mut comments = vec![];
+        let mut entries = vec![];
         for e in source["frameworkUpdates"]["entityBatchUpdate"]["mutations"]
             .as_array()
             .into_iter()
@@ -233,6 +234,14 @@ pub(super) fn parse(kind: &str, source: &Value) -> Result<Value, Failure> {
             let comment = &e["payload"]["commentEntityPayload"];
             let value = text(&comment["properties"]["content"]);
             if !value.is_empty() {
+                entries.push(json!({
+                    "author":text(&comment["author"]["displayName"]),
+                    "avatar":text(&comment["author"]["avatarThumbnailUrl"]),
+                    "date":text(&comment["properties"]["publishedTime"]),
+                    "body":value,
+                    "likes":text(&comment["toolbar"]["likeCountNotliked"]),
+                    "replies":text(&comment["toolbar"]["replyCount"])
+                }));
                 comments.push(format!(
                     "{}\n{}",
                     text(&comment["author"]["displayName"]),
@@ -240,6 +249,7 @@ pub(super) fn parse(kind: &str, source: &Value) -> Result<Value, Failure> {
                 ));
             }
         }
+        result["entries"] = json!(entries);
         result["comments"] = json!(comments);
     }
     if contents.is_object() {
@@ -250,6 +260,9 @@ pub(super) fn parse(kind: &str, source: &Value) -> Result<Value, Failure> {
             let primary = first(details, &["videoPrimaryInfoRenderer"]);
             let secondary = first(details, &["videoSecondaryInfoRenderer"]);
             let owner = first(secondary, &["videoOwnerRenderer"]);
+            result["views"] = json!(text(&first(primary, &["videoViewCountRenderer"])["viewCount"]));
+            result["date"] = json!(text(&primary["dateText"]));
+            result["likes"] = json!(text(&first(primary, &["likeButtonViewModel"])["likeButtonViewModel"]["toggleButtonViewModel"]["toggleButtonViewModel"]["defaultButtonViewModel"]["buttonViewModel"]["title"]));
             result["title"] = json!(text(&primary["title"]));
             result["channel"] = json!(text(&owner["title"]));
             result["channelId"] = json!(browse(&owner["navigationEndpoint"]));
