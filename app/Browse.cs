@@ -122,7 +122,7 @@ public partial class AccountWindow
         title.FontSize = 16;
         title.LineHeight = 24;
         title.MaxHeight = 48;
-        if (route.Kind != "subscriptions") title.Height = 48;
+        title.Height = 48;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.Margin = new Thickness(0, 0, 0, home ? 2 : 4);
         lines.Children.Add(title);
@@ -198,7 +198,9 @@ public partial class AccountWindow
             card.Width = related ? 360 : CardWidth;
             double width = related ? 150 : CardWidth;
             double radius = related ? 8 : 12;
-            preview.Height = width * D("ThumbRatio");
+            double scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
+            preview.Height = Math.Round(width * D("ThumbRatio") * scale) / scale;
+            if (!related) card.Height = preview.Height + details.Margin.Top + D("CardMetaHeight") + title.Margin.Bottom;
             bar.Width = width * progress / 100;
             if (home && progress > 0) bar.Width = Math.Min(width, Math.Max(6, bar.Width));
             preview.Clip = new RectangleGeometry(new Rect(0, 0, width, preview.Height), radius, radius);

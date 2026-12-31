@@ -94,6 +94,11 @@ public partial class AccountWindow : Window
         Theme.Apply(prefs.Theme);
         InitializeComponent();
         SourceInitialized += (_, _) => ((System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this)).AddHook(MaximizeBounds);
+        Page.MouseWheel += PageWheel;
+        Scroller.IsVisibleChanged += (_, _) => StopWheel();
+        Scroller.PreviewMouseDown += (_, _) => StopWheel();
+        Scroller.PreviewTouchDown += (_, _) => StopWheel();
+        PreviewKeyDown += (_, _) => StopWheel();
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
         Loaded += (_, _) =>
         {
@@ -110,6 +115,7 @@ public partial class AccountWindow : Window
         Closed += (_, _) =>
         {
             NetworkChange.NetworkAvailabilityChanged -= NetworkChanged;
+            StopWheel();
             noticeTimer.Stop();
             scope.Cancel();
             StopPlayer();
@@ -351,6 +357,7 @@ public partial class AccountWindow : Window
         filter = 0;
         resize.Clear();
         Page.Children.Clear();
+        StopWheel();
         Scroller.ScrollToTop();
         bool home = next.Kind == "home";
         Scrim.Visibility = Visibility.Collapsed;
