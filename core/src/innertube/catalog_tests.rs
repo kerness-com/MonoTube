@@ -52,3 +52,30 @@ fn separates_streams_and_suppresses_modern_shorts() {
     assert_eq!(result["items"][0]["live"], true);
     assert_eq!(result["items"][1]["live"], false);
 }
+
+#[test]
+fn maps_actions_to_the_right_comment_and_keeps_page_cursor() {
+    let data = json!({
+        "onResponseReceivedEndpoints":[{"appendContinuationItemsAction":{"continuationItems":[
+            {"commentThreadRenderer":{
+                "commentViewModel":{"commentId":"second","toolbarSurfaceKey":"toolbar"},
+                "replies":{"continuationCommand":{"token":"thread"}}
+            }},
+            {"continuationItemRenderer":{"continuationCommand":{"token":"page"}}}
+        ]}}],
+        "frameworkUpdates":{"entityBatchUpdate":{"mutations":[
+            {"payload":{"commentEntityPayload":{"properties":{"commentId":"first","content":"First"}}}},
+            {"payload":{"commentEntityPayload":{"properties":{"commentId":"second","content":"Second"}}}},
+            {"entityKey":"toolbar","payload":{"engagementToolbarSurfaceEntityPayload":{
+                "likeCommand":{"performCommentActionEndpoint":{"action":"vote"}},
+                "replyCommand":{"createReplyParams":"respond"}
+            }}}
+        ]}}
+    });
+    let page = parse("comments", &data).unwrap();
+    assert_eq!(page["entries"][0]["likeToken"], "");
+    assert_eq!(page["entries"][1]["likeToken"], "vote");
+    assert_eq!(page["entries"][1]["replyToken"], "respond");
+    assert_eq!(page["entries"][1]["thread"], "thread");
+    assert_eq!(page["continuation"], "page");
+}

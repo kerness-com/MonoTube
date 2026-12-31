@@ -118,6 +118,14 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         UpdateButtons();
     }
 
+    private PlayerResolver.Media? localMedia;
+    internal Task PlayLocal(PlayerResolver.Media source, double rate, double start)
+    {
+        localMedia = source;
+        Options.Visibility = Captions.Visibility = Visibility.Collapsed;
+        return PlayAsync("", 0, rate, start);
+    }
+
     public Task PlayAsync(string id, int quality, double speed, double startSeconds)
     {
         videoId = id;
@@ -149,6 +157,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         timer.Start();
         try
         {
+            if (localMedia != null) { Start(localMedia); return; }
             var id = videoId;
             var cap = quality;
             var result = await Task.Run(() => retry ? PlayerResolver.Fetch(id, cap, false, token, true) : PlayerResolver.ResolveAsync(id, cap, token), token);
@@ -203,7 +212,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         bool wasLoaded = current.Loaded;
         if (!current.Poll())
         {
-            if (!retried && !current.Loaded)
+            if (localMedia == null && !retried && !current.Loaded)
             {
                 PlayerResolver.Invalidate(videoId, quality);
                 _ = LoadAsync(resume, true);

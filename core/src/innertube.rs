@@ -282,6 +282,30 @@ pub fn request(cookies: &str, input: &Value) -> Result<Value, Failure> {
     let id = input["id"].as_str().unwrap_or_default();
     let cursor = input["continuation"].as_str().unwrap_or_default();
     let (endpoint, mut body) = match kind {
+        "writeComment" | "replyComment" | "likeComment" => {
+            let action = input["action"].as_str().filter(|v| !v.is_empty() && v.len() < 16384)
+                .ok_or(Failure::Invalid)?;
+            let content = input["content"].as_str().unwrap_or("").trim();
+            if kind != "likeComment" && (content.is_empty() || content.chars().count() > 10000) {
+                return Err(Failure::Invalid);
+            }
+            let (path, data) = match kind {
+                "writeComment" => ("comment/create_comment", json!({
+                    "createCommentParams":action, "commentText":content
+                })),
+                "replyComment" => ("comment/create_comment_reply", json!({
+                    "createReplyParams":action, "commentText":content
+                })),
+                _ => ("comment/perform_comment_action", json!({"actions":[action]})),
+            };
+            let response = Api::connect(cookies)?.post(path, data)?;
+            if response.get("error").is_some() || response["status"].as_str().is_some_and(|s| s != "STATUS_SUCCEEDED")
+                || !(response["actions"].is_array() || response["actionResults"].is_array()
+                    || response["frameworkUpdates"].is_object() || response["status"] == "STATUS_SUCCEEDED") {
+                return Err(Failure::Refused);
+            }
+            return Ok(json!({"items":[]}));
+        }
         "like" | "dislike" | "saveLater" | "playlistAdd" | "subscribe" | "unsubscribe" | "removeLater" | "removeLike" => {
             let (path, payload) = match kind {
                 "unsubscribe" if id.starts_with("UC") && id.len() == 24 =>

@@ -58,10 +58,10 @@ internal static class Elements
 
 internal sealed record Route(string Kind, string Id = "", Video? Video = null)
 {
-    internal bool Library => Kind is "history" or "liked" or "playlists" or "later" or "playlist";
+    internal bool Library => Kind is "history" or "liked" or "playlists" or "later" or "downloads" or "playlist";
     internal string Title => Kind switch
     {
-        "history" => "История", "liked" => "Понравившиеся", "playlists" => "Плейлисты", "later" => "Смотреть позже",
+        "history" => "История", "liked" => "Понравившиеся", "playlists" => "Плейлисты", "later" => "Смотреть позже", "downloads" => "Скачанные",
         "subscriptions" => "Подписки", "search" => $"Поиск «{Id}»", "settings" => "Настройки", _ => ""
     };
 }
@@ -221,7 +221,12 @@ public partial class AccountWindow : Window
     private void Maximize(object sender, RoutedEventArgs e) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void Exit(object sender, RoutedEventArgs e) => Close();
-    private void NavigateClick(object sender, RoutedEventArgs e) => Go(new(((Button)sender).Tag is "brand" ? "home" : (string)((Button)sender).Tag));
+    private void NavigateClick(object sender, RoutedEventArgs e)
+    {
+        var tag = (string)((Button)sender).Tag;
+        if (tag == "history" && !NetworkInterface.GetIsNetworkAvailable()) tag = "downloads";
+        Go(new(tag == "brand" ? "home" : tag));
+    }
     private void SettingsClick(object sender, RoutedEventArgs e) => Go(new("settings"));
     private void AccountClick(object sender, RoutedEventArgs e) => Go(new("profile"));
 
@@ -328,6 +333,7 @@ public partial class AccountWindow : Window
         HideQuery();
         if (!restoring && (mini == null || next.Kind == "video")) StopPlayer();
         captureKey = null;
+        transferList = null;
         route = next;
         scope.Cancel();
         scope.Dispose();
@@ -359,6 +365,7 @@ public partial class AccountWindow : Window
             if (next.Kind == "profile") { ShowProfile(); return; }
             if (next.Kind == "settings") { Settings(); return; }
             if (next.Kind == "video") { await Watch(next.Video!, token); return; }
+            if (next.Kind == "downloads") { DownloadsPage(); return; }
             Skeleton(home);
             var data = await Catalog.Get(next.Kind, next.Id, token: token);
             if (token.IsCancellationRequested) return;
@@ -398,6 +405,7 @@ public partial class AccountWindow : Window
             resize.Clear();
             Page.Margin = R<Thickness>("HeaderInset");
             var body = Body();
+            if (next.Library) Heading(body, next, new Feed());
             if (ex is CatalogException { Code: -3 })
                 body.Children.Add(Line(Label("Срок сеанса истёк. "), ButtonFor("Войти", () => SignInClick(this, new()))));
             else body.Children.Add(Line(Label(ex is CatalogException { Code: -6 } ? "YouTube отклонил запрос." :
@@ -458,7 +466,7 @@ public partial class AccountWindow : Window
         {
             var tabs = Line();
             tabs.Margin = Gap(bottom: 24);
-            foreach (string kind in new[] { "history", "liked", "playlists", "later" })
+            foreach (string kind in new[] { "history", "liked", "playlists", "later", "downloads" })
             {
                 var tab = new Route(kind);
                 var button = ButtonFor(tab.Title, () => Go(tab), next.Kind == kind ? "ActiveChip" : "HomeChip");

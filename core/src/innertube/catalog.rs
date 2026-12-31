@@ -198,6 +198,7 @@ impl Listing {
                                 }
                             }
                         }
+                        "commentThreadRenderer" => {}
                         "continuationItemRenderer" => {
                             self.more = text(&first(v, &["continuationCommand"])["token"])
                         }
@@ -208,6 +209,70 @@ impl Listing {
             _ => {}
         }
     }
+}
+
+fn comment_page(source: &Value) -> Value {
+    use std::collections::HashMap;
+
+    fn index<'a>(value: &'a Value, threads: &mut HashMap<String, &'a Value>) {
+        match value {
+            Value::Object(obj) => {
+                if let Some(thread) = obj.get("commentThreadRenderer") {
+                    threads.insert(text(first(thread, &["commentId"])), thread);
+                } else if obj.contains_key("commentId") && obj.contains_key("toolbarSurfaceKey") {
+                    threads.insert(text(&value["commentId"]), value);
+                } else {
+                    for child in obj.values() { index(child, threads); }
+                }
+            }
+            Value::Array(items) => for item in items { index(item, threads); },
+            _ => {}
+        }
+    }
+    let mut threads = HashMap::new();
+    index(source, &mut threads);
+    let mutations = source["frameworkUpdates"]["entityBatchUpdate"]["mutations"]
+        .as_array().map(Vec::as_slice).unwrap_or_default();
+    let mut controls = HashMap::new();
+    for change in mutations {
+        let payload = first(&change["payload"], &["engagementToolbarSurfaceEntityPayload", "commentToolbarSurfaceEntityPayload"]);
+        if payload.is_object() {
+            controls.insert(text(&change["entityKey"]), payload);
+            controls.insert(text(&payload["key"]), payload);
+        }
+    }
+    controls.remove("");
+    let mut entries = vec![];
+    let mut comments = vec![];
+    for change in mutations {
+        let comment = &change["payload"]["commentEntityPayload"];
+        let value = text(&comment["properties"]["content"]);
+        if value.is_empty() { continue; }
+        let id = text(&comment["properties"]["commentId"]);
+        let thread = threads.get(&id).copied().unwrap_or(&Value::Null);
+        let key = text(first(thread, &["toolbarSurfaceKey"]));
+        let actions = controls.get(&key).copied().unwrap_or(thread);
+        let like = first(actions, &["likeCommand","likeEndpoint"]);
+        let reply = first(actions, &["replyCommand","replyEndpoint"]);
+        let author = text(&comment["author"]["displayName"]);
+        comments.push(format!("{}\n{}",author,value));
+        entries.push(json!({
+            "author":author, "avatar":text(&comment["author"]["avatarThumbnailUrl"]),
+            "date":text(&comment["properties"]["publishedTime"]), "body":value,
+            "likes":text(&comment["toolbar"]["likeCountNotliked"]),
+            "replies":text(&comment["toolbar"]["replyCount"]),
+            "replyToken":text(first(reply, &["createReplyParams"])),
+            "likeToken":text(&first(like, &["performCommentActionEndpoint"])["action"]),
+            "thread":text(&first(&thread["replies"], &["continuationCommand"])["token"])
+        }));
+    }
+    let menu = &first(source, &["sortFilterSubMenuRenderer"])["subMenuItems"];
+    json!({
+        "comments":comments, "entries":entries,
+        "createToken":text(first(source, &["createCommentParams"])),
+        "popular":text(&first(&menu[0], &["continuationCommand"])["token"]),
+        "newest":text(&first(&menu[1], &["continuationCommand"])["token"])
+    })
 }
 
 fn description(value: &Value) -> String {
@@ -233,33 +298,7 @@ pub(super) fn parse(kind: &str, source: &Value) -> Result<Value, Failure> {
     let mut list = Listing::default();
     let contents = &source["contents"];
     if kind == "comments" {
-        let mut comments = vec![];
-        let mut entries = vec![];
-        for e in source["frameworkUpdates"]["entityBatchUpdate"]["mutations"]
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
-            let comment = &e["payload"]["commentEntityPayload"];
-            let value = text(&comment["properties"]["content"]);
-            if !value.is_empty() {
-                entries.push(json!({
-                    "author":text(&comment["author"]["displayName"]),
-                    "avatar":text(&comment["author"]["avatarThumbnailUrl"]),
-                    "date":text(&comment["properties"]["publishedTime"]),
-                    "body":value,
-                    "likes":text(&comment["toolbar"]["likeCountNotliked"]),
-                    "replies":text(&comment["toolbar"]["replyCount"])
-                }));
-                comments.push(format!(
-                    "{}\n{}",
-                    text(&comment["author"]["displayName"]),
-                    value
-                ));
-            }
-        }
-        result["entries"] = json!(entries);
-        result["comments"] = json!(comments);
+        result = comment_page(source);
     }
     if contents.is_object() {
         if kind == "video" {

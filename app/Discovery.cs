@@ -204,22 +204,4 @@ public partial class AccountWindow
         catch { Notify("Не удалось открыть браузер"); }
     }
 
-    private async void Download(Video item)
-    {
-        var start = new ProcessStartInfo(System.IO.Path.Combine(AppContext.BaseDirectory, "yt-dlp", "yt-dlp.exe"))
-            { UseShellExecute = false, CreateNoWindow = true };
-        start.ArgumentList.Add("--ignore-config");
-        start.ArgumentList.Add("--no-playlist");
-        start.ArgumentList.Add("-P");
-        start.ArgumentList.Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
-        start.ArgumentList.Add(item.Link);
-        try
-        {
-            using var process = Process.Start(start)!;
-            Notify("Загрузка началась");
-            await process.WaitForExitAsync();
-            Notify(process.ExitCode == 0 ? "Сохранено в «Загрузки»" : "Ошибка скачивания");
-        }
-        catch { Notify("Не удалось запустить yt-dlp"); }
-    }
 }

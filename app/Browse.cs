@@ -285,7 +285,7 @@ public partial class AccountWindow
             Option("Добавить в плейлист", () => ChoosePlaylist(item, card));
             Option("Скачать", () => Download(item));
         }
-        Option("Поделиться", () =>
+        Option("Копировать ссылку", () =>
         {
             try { Clipboard.SetText(item.Link); Notify("Ссылка скопирована"); }
             catch { Notify("Не удалось скопировать ссылку."); }

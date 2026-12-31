@@ -17,6 +17,8 @@ internal sealed record Video
     public string Views { get; init; } = "";
     public string Date { get; init; } = "";
     public string PlaylistId { get; init; } = "";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Local { get; init; }
     public bool Live { get; init; }
     public int Progress { get; init; }
     public string Metadata => Join(Views, Date);
@@ -25,7 +27,7 @@ internal sealed record Video
     public static string Join(params string[] fields) => string.Join(" · ", fields.Where(x => !string.IsNullOrWhiteSpace(x)));
 }
 
-internal sealed record Comment(string Author, string Avatar, string Date, string Body, string Likes, string Replies);
+internal sealed record Comment(string Author, string Avatar, string Date, string Body, string Likes, string Replies, string LikeToken, string ReplyToken, string Thread);
 
 internal sealed record Feed
 {
@@ -43,6 +45,9 @@ internal sealed record Feed
     public string Date { get; init; } = "";
     public string Likes { get; init; } = "";
     public string[] Comments { get; init; } = [];
+    public string CreateToken { get; init; } = "";
+    public string Popular { get; init; } = "";
+    public string Newest { get; init; } = "";
     public string CommentsToken { get; init; } = "";
     public bool? Subscribed { get; init; }
     public string Rating { get; init; } = "";

@@ -82,6 +82,17 @@ public partial class AccountWindow
         name.TextWrapping = TextWrapping.Wrap;
         name.Margin = new Thickness(0,20,0,12);
         main.Children.Add(name);
+        var copy = ButtonFor("Копировать ссылку", () =>
+        {
+            try { Clipboard.SetText(item.Link); Notify("Ссылка скопирована"); }
+            catch { Notify("Не удалось скопировать ссылку"); }
+        }, "PillButton");
+        copy.Height = 36;
+        if (item.Local)
+        {
+            main.Children.Add(copy);
+            return;
+        }
         Feed data;
         try { data = await Catalog.Get("video", item.Id, token: token); }
         catch
@@ -182,6 +193,8 @@ public partial class AccountWindow
         AddAction(toolbar, "Позже", "saveLater", item.Id);
         var miniButton = ButtonFor("Мини-плеер", ToggleMini, "PillButton");
         Theme.SetIcon(miniButton, Geometry.Parse("M5 5H19Q21 5 21 7V17Q21 19 19 19H5Q3 19 3 17V7Q3 5 5 5Z M12 12H19V17H12Z"));
+        copy.Margin = Gap(right: 8);
+        toolbar.Children.Add(copy);
         toolbar.Children.Add(miniButton);
         var controls = new Grid();
         controls.RowDefinitions.Add(new() { Height = GridLength.Auto });
@@ -266,86 +279,6 @@ public partial class AccountWindow
         }
     }
 
-    private void Comments(StackPanel parent, string id, string continuation, CancellationToken token)
-    {
-        var block = new StackPanel { MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left };
-        var comments = new List<Comment>();
-        bool newest = false;
-        void Render()
-        {
-            block.Children.Clear();
-            var heading = Label($"Комментарии · {comments.Count}", "H2");
-            var sort = new ContextMenu();
-            foreach (var label in new[] { "Популярные", "Сначала новые" })
-            {
-                var order = new MenuItem { Header = label, IsChecked = newest == (label == "Сначала новые") };
-                order.Click += (_, _) => { newest = label == "Сначала новые"; Render(); };
-                sort.Items.Add(order);
-            }
-            heading.ContextMenu = sort;
-            heading.Cursor = Cursors.Hand;
-            heading.MouseLeftButtonUp += (_, _) => { sort.PlacementTarget = heading; sort.IsOpen = true; };
-            block.Children.Add(heading);
-            foreach (var entry in newest ? comments.OrderBy(c => Age(new Video { Date = c.Date })).ToList() : comments)
-            {
-                var row = new DockPanel { Margin = Gap(top: 24) };
-                var avatar = Block("Surface2", 36, 36, true);
-                avatar.VerticalAlignment = VerticalAlignment.Top;
-                avatar.Margin = Gap(right: 12);
-                Pictures.Fill(avatar, entry.Avatar, 72, token);
-                row.Children.Add(avatar);
-                var author = Label(entry.Author, "Caption");
-                author.FontWeight = FontWeights.SemiBold;
-                var date = Label("  " + entry.Date, "Caption", "TextSecondary");
-                author.FontSize = date.FontSize = 13;
-                var message = Label(entry.Body, "Caption");
-                message.LineHeight = 20;
-                message.TextWrapping = TextWrapping.Wrap;
-                message.MaxHeight = 80;
-                message.MouseLeftButtonUp += (_, _) => message.MaxHeight = message.MaxHeight == 80 ? double.PositiveInfinity : 80;
-                var text = new StackPanel();
-                text.Children.Add(Line(author, date));
-                text.Children.Add(message);
-                var likes = Label(entry.Likes, "Caption", "TextSecondary");
-                var icon = new System.Windows.Shapes.Path { Data = R<Geometry>("Icon.thumb_like"), Stretch = Stretch.Uniform,
-                    Width = 16, Height = 16, Margin = Gap(right: 8) };
-                icon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextSecondary");
-                likes.FontSize = 13;
-                var replies = Label(entry.Replies is "" or "0" ? "" : "Ответы: " + entry.Replies, "Caption", "Primary");
-                replies.FontSize = 13;
-                replies.Margin = new Thickness(14,0,0,0);
-                var actions = Line(icon, likes, replies);
-                actions.Margin = new Thickness(0,6,0,0);
-                text.Children.Add(actions);
-                row.Children.Add(text);
-                block.Children.Add(row);
-            }
-        }
-        var more = ButtonFor("Комментарии", () => { }, "SecondaryButton");
-        more.HorizontalAlignment = HorizontalAlignment.Left;
-        more.Margin = Gap(top: 16);
-        parent.Children.Add(block);
-        parent.Children.Add(more);
-        more.Click += async (_, _) =>
-        {
-            more.IsEnabled = false;
-            try
-            {
-                var data = await Catalog.Get("comments", id, continuation, token);
-                if (token.IsCancellationRequested) return;
-                comments.AddRange(data.Entries);
-                Render();
-                if (comments.Count == 0) block.Children.Add(Label("Комментариев пока нет"));
-                more.Visibility = data.Continuation == "" || continuation == data.Continuation ? Visibility.Collapsed : Visibility.Visible;
-                more.Content = "Ещё";
-                continuation = data.Continuation;
-            }
-            catch { if (!token.IsCancellationRequested) Notify("Не удалось загрузить комментарии."); }
-            finally { more.IsEnabled = true; }
-        };
-        more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    }
-
     private void BeginPlayback(Video item, Grid host)
     {
         var view = new PlayerView { AutoSkip = prefs.Sponsors };
@@ -369,6 +302,7 @@ public partial class AccountWindow
             prefs.Stats.Completed++;
             prefs.Resume.Remove(item.Id);
             prefs.Save();
+            if (item.Local) return;
             if (queue.TryDequeue(out var nextVideo)) Open(nextVideo);
             else if (prefs.AutoPlay && following != null) Open(following);
         };
@@ -389,7 +323,7 @@ public partial class AccountWindow
                 lastSave = DateTime.UtcNow;
                 prefs.Save();
             }
-            if (!reported && !sending && attempts < 2 && DateTime.UtcNow >= retryAfter &&
+            if (!item.Local && !reported && !sending && attempts < 2 && DateTime.UtcNow >= retryAfter &&
                 elapsed >= Math.Min(3, duration / 2))
             {
                 sending = true;
@@ -411,7 +345,8 @@ public partial class AccountWindow
         };
         double start = prefs.ContinuePlayback && prefs.Resume.TryGetValue(item.Id, out var saved) && saved.Seconds < saved.Duration - 5
             ? saved.Seconds : 0;
-        _ = Play(view, item.Id, start);
+        if (item.Local) _ = view.PlayLocal(LocalMedia(item.Id), prefs.Speed, start);
+        else _ = Play(view, item.Id, start);
     }
 
     private static async Task MarkWatched(string id, double start, double end)
