@@ -186,19 +186,15 @@ public partial class AccountWindow
         card.Unloaded += (_, _) => StopHover();
         card.MouseLeftButtonUp += (_, e) => { if (!e.Handled && !tools.IsMouseOver && e.OriginalSource is not Button) { e.Handled = true; Open(item); } };
         card.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.OriginalSource == card) Open(item); };
-        var menu = new ContextMenu { Padding = Gap(8, 8, 8, 8) };
-        menu.SetResourceReference(BackgroundProperty, "Surface");
+        var menu = new ContextMenu { Style = R<Style>("CardMenu") };
         menu.SetResourceReference(ForegroundProperty, "Text");
         menu.Opened += (_, _) => Fade(menu, 0, 1, "MenuDuration");
-        void Option(string name, Action action, string icon, bool shortcut = false)
+        void Option(string name, Action action, string? icon = null)
         {
-            var symbol = new System.Windows.Shapes.Path { Width = 20, Height = 20, Stretch = Stretch.Uniform,
-                Data = R<Geometry>("Icon." + icon), Margin = Gap(right: 12) };
-            symbol.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Text");
-            var option = new MenuItem { Header = Line(symbol, Label(name, "Caption")) };
+            var option = new MenuItem { Header = name, Height = 36, Padding = new Thickness(12, 0, 12, 0) };
             option.Click += (_, _) => action();
             menu.Items.Add(option);
-            if (!shortcut) return;
+            if (icon == null) return;
             var quick = ButtonFor("", action, "IconButton", icon);
             quick.Height = quick.Width = 30;
             quick.Content = null;
@@ -213,24 +209,28 @@ public partial class AccountWindow
                     ? "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M12 8v4l3 2"
                     : "M4 7h16M4 12h10M4 17h10M18 13v8M14 17h8"));
             }
-            tools.Children.Add(quick);
+            if (icon == "clock") tools.Children.Insert(0, quick);
+            else tools.Children.Add(quick);
         }
         if (item.Id != "")
         {
-            Option("Добавить в очередь", () => Enqueue(item), "text_bullet_list_add", true);
-            Option("Смотреть позже", () => SaveItem(item), "clock", true);
-            Option("Добавить в плейлист", () => ChoosePlaylist(item, card), "add");
-            Option("Скачать", () => Download(item), "arrow_download");
-            Option("Мини-плеер", () => StartMini(item), "picture_in_picture");
-            Option("Не интересует", () => HideItem(item, card, false), "eye_off");
-            Option("Не рекомендовать канал", () => HideItem(item, card, true), "dismiss_circle");
-            Option("Пожаловаться", () => OpenBrowser(item.Link), "dismiss");
+            Option("Добавить в очередь", () => Enqueue(item), "text_bullet_list_add");
+            Option("Смотреть позже", () => SaveItem(item), "clock");
+            Option("Добавить в плейлист", () => ChoosePlaylist(item, card));
+            Option("Скачать", () => Download(item));
         }
         Option("Поделиться", () =>
         {
             try { Clipboard.SetText(item.Link); Notify("Ссылка скопирована"); }
             catch { Notify("Не удалось скопировать ссылку."); }
-        }, "link");
+        });
+        if (item.Id != "")
+        {
+            Option("Мини-плеер", () => StartMini(item));
+            Option("Не интересует", () => HideItem(item, card, false));
+            Option("Не рекомендовать канал", () => HideItem(item, card, true));
+            Option("Пожаловаться", () => OpenBrowser(item.Link));
+        }
         card.ContextMenu = menu;
         return card;
     }
