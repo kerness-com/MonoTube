@@ -135,6 +135,7 @@ public partial class AccountWindow
     {
         if (player == null) { StartMini(item); return; }
         queue.Enqueue(item);
+        UpdateTransport();
         UpdateQueuePanel();
         Notify($"В очереди видео — {queue.Count}");
     }

@@ -30,21 +30,50 @@ public partial class AccountWindow
         {
             Width=1280;Height=800;
             if(mode.StartsWith("scroll")) await RecordScroll(mode);
-            else if(mode=="zones"){
-                await Task.Delay(4600);Shot("home",.5);
-                var a=(FrameworkElement)results!.Children[0];var b=(FrameworkElement)results.Children[HomeColumns];
-                LogCheck($"first {a.TranslatePoint(default,Root).X} gap {b.TranslatePoint(default,Root).Y-a.TranslatePoint(default,Root).Y-a.ActualHeight}");
-                Open(loadedVideos.First(v=>v.Id.Length==11));
-                await Task.Delay(6000);Shot("top",.5);
-                Scroller.ScrollToVerticalOffset(500);await Task.Delay(650);Shot("below",.5);
-            }
-            
+            else if(mode=="media") await MediaCheck();
+
             crash.Refresh();
             if(crash.Exists && crash.Length!=prior) throw new Exception("crash.log changed");
             LogCheck("PASS");
         }
-        catch(Exception ex){LogCheck("FAIL "+ex.GetType().Name+" "+ex.StackTrace);}
+        catch(Exception ex){LogCheck("FAIL "+ex.GetType().Name+" "+ex.Message+" "+ex.StackTrace);}
         finally {Close();}
+    }
+    private async Task MediaCheck()
+    {
+        await Task.Delay(4200);
+        var item=loadedVideos.First(v=>v.Id.Length==11);
+        Open(item);
+        for(int i=0;i<180 && (player?.MediaDuration is not >0 || nextRelated==null);i++) await Task.Delay(250);
+        if(player==null || nextRelated==null || transport==null)throw new InvalidOperationException();
+        WindowState=WindowState.Minimized;
+        await Task.Delay(1000);
+        var manager=await Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+        foreach(var session in manager.GetSessions())
+        {
+            var meta=await session.TryGetMediaPropertiesAsync();
+            if(meta?.Title!=item.Title||!session.SourceAppUserModelId.Contains("MonoTube",StringComparison.OrdinalIgnoreCase)) continue;
+            LogCheck($"session matched, thumbnail={meta.Thumbnail!=null}");
+            if(meta.Thumbnail==null) throw new InvalidOperationException();
+            using var stream=await meta.Thumbnail.OpenReadAsync();
+            LogCheck($"cover {stream.Size}");
+            if(stream.Size==0||!await session.TryPauseAsync())throw new InvalidOperationException();
+            await Task.Delay(600);
+            if(!player.IsPaused)throw new InvalidOperationException();
+            LogCheck("paused");
+            var pos=player.ResumePosition;
+            if(!await session.TryPlayAsync())throw new InvalidOperationException();
+            await Task.Delay(1500);
+            if(player.IsPaused||player.ResumePosition<=pos)throw new InvalidOperationException();
+            LogCheck("playing");
+            var next=nextRelated;
+            if(!await session.TrySkipNextAsync())throw new InvalidOperationException();
+            await Task.Delay(800);
+            if(playing?.Id!=next.Id || WindowState!=WindowState.Minimized)throw new InvalidOperationException();
+            LogCheck("next while minimized");
+            return;
+        }
+        throw new InvalidOperationException("Session not found");
     }
     private async Task RecordScroll(string mode)
     {

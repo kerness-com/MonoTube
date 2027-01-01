@@ -10,6 +10,8 @@ namespace MonoTube;
 internal sealed partial class PlayerView : UserControl, IDisposable
 {
     public event Action? ToggleFullScreen, ToggleTheater, ToggleMini, CloseMini, Ended, MediaReady;
+    internal event Action? StateChanged;
+    internal bool IsPaused => paused;
     public event Action? PlaybackInterrupted;
     public event Action<double, double>? PositionChanged;
     public event Action<string>? Failed;
@@ -599,6 +601,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void UpdateButtons()
     {
+        StateChanged?.Invoke();
         foreach (var b in new[] { MiniPlay, Play })
         {
             b.Tag = "play";

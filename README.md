@@ -29,7 +29,7 @@
 
 ## Установка
 
-Нужны 64-разрядная Windows 10 или 11 на процессоре x64, поддержка Direct3D 11, доступ к интернету и [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Среда .NET 10 входит в ZIP.
+Нужны 64-разрядная Windows 10 (версия 2004 или новее) или 11 на процессоре x64, поддержка Direct3D 11, доступ к интернету и [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Среда .NET 10 входит в ZIP.
 
 1. На [странице релиза](https://github.com/kerness-com/MonoTube/releases/tag/v1.0.0) скачайте **MonoTube-1.0.0-win-x64.zip** из раздела Assets.
 2. Распакуйте весь архив в отдельную папку.

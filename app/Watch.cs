@@ -166,6 +166,8 @@ public partial class AccountWindow
             return;
         }
         if (token.IsCancellationRequested) return;
+        nextRelated = data.Items.FirstOrDefault(v => v.Id.Length > 0 && v.Id != item.Id);
+        UpdateTransport();
         player?.SetSuggestions(data.Items, Open, token);
         if (data.Title.Length != 0) name.Text = data.Title;
         var channelId = data.ChannelId.StartsWith("UC", StringComparison.Ordinal) ? data.ChannelId : item.ChannelId;
@@ -372,6 +374,7 @@ public partial class AccountWindow
         playing = item;
         player = view;
         host.Children.Add(view);
+        PublishMedia(item, view);
         bool reported = false, sending = false;
         int attempts = 0;
         DateTime retryAfter = default;
@@ -466,6 +469,7 @@ public partial class AccountWindow
     {
         if (player is not { } old) return;
         if (fullScreen) FullScreen();
+        ReleaseMedia();
         player = null;
         old.Dispose();
         if (old.Parent is Panel previous) previous.Children.Remove(old);

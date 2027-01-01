@@ -132,6 +132,7 @@ public partial class AccountWindow : Window
             Theme.SetIcon(MaximizeButton, Geometry.Parse(WindowState == WindowState.Maximized
                 ? "M8 8V4H20V16H16 M4 8H16V20H4Z" : "M6 5H18Q19 5 19 6V18Q19 19 18 19H6Q5 19 5 18V6Q5 5 6 5Z"));
         };
+        Closing += (_, _) => StopPlayer();
         Closed += (_, _) =>
         {
             NetworkChange.NetworkAvailabilityChanged -= NetworkChanged;
