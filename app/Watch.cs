@@ -290,46 +290,7 @@ public partial class AccountWindow
         var stats = Label(Video.Join(data.Views == "" ? item.Views : data.Views, data.Date == "" ? item.Date : data.Date), "Caption");
         stats.FontWeight = FontWeights.Bold;
         content.Children.Add(stats);
-        var description = Label("", "Caption");
-        int offset = 0;
-        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(
-            data.Description, @"https?://[^\s<>]+|\b(?:\d{1,2}:)?\d{1,2}:[0-5]\d\b"))
-        {
-            AppendEmoji(description, data.Description[offset..match.Index]);
-            string value = match.Value;
-            var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(value));
-            link.SetResourceReference(ForegroundProperty, "Primary");
-            link.Click += (_, _) =>
-            {
-                if (value.StartsWith("http")) OpenBrowser(value);
-                else player?.Seek(value.Split(':').Aggregate(0, (n, part) => n * 60 + int.Parse(part)));
-            };
-            description.Inlines.Add(link);
-            offset = match.Index + value.Length;
-        }
-        AppendEmoji(description, data.Description[offset..]);
-        if (data.Description.Length > 0)
-        {
-            var details = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
-            var expand = ButtonFor("Ещё", () => { });
-            expand.Padding = Gap(left: 4);
-            expand.Height = 20;
-            expand.FontSize = 14;
-            expand.SetResourceReference(ForegroundProperty, "Primary");
-            expand.VerticalAlignment = VerticalAlignment.Bottom;
-            DockPanel.SetDock(expand, Dock.Right);
-            details.Children.Add(expand);
-            details.Children.Add(description);
-            description.MaxHeight = 20;
-            expand.Click += (_, _) =>
-            {
-                bool collapsed = description.MaxHeight == 20;
-                description.TextWrapping = collapsed ? TextWrapping.Wrap : TextWrapping.NoWrap;
-                description.MaxHeight = collapsed ? double.PositiveInfinity : 20;
-                expand.Content = collapsed ? "Свернуть" : "Ещё";
-            };
-            content.Children.Add(details);
-        }
+        if (data.Description.Length > 0) content.Children.Add(DescriptionBlock(data.Description));
         var moreActions = new ContextMenu();
         void Entry(string title, Action action)
         {
@@ -348,6 +309,57 @@ public partial class AccountWindow
             card.Margin = Gap(bottom: 12);
             relatedGrid.Children.Add(card);
         }
+    }
+
+    private DockPanel DescriptionBlock(string valueText)
+    {
+        var description = EmojiLabel("", "Caption");
+        description.TextWrapping = TextWrapping.Wrap;
+        description.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        description.LineHeight = 22;
+        description.Visibility = Visibility.Collapsed;
+        int offset = 0;
+        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(
+            valueText, @"https?://[^\s<>]+|\b(?:\d{1,2}:)?\d{1,2}:[0-5]\d\b"))
+        {
+            AppendEmoji(description, valueText[offset..match.Index]);
+            string value = match.Value;
+            var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(value));
+            link.SetResourceReference(ForegroundProperty, "Primary");
+            link.Click += (_, _) =>
+            {
+                if (value.StartsWith("http")) OpenBrowser(value);
+                else player?.Seek(value.Split(':').Aggregate(0, (n, part) => n * 60 + int.Parse(part)));
+            };
+            description.Inlines.Add(link);
+            offset = match.Index + value.Length;
+        }
+        AppendEmoji(description, valueText[offset..]);
+        var first = EmojiLabel(valueText.Split(['\r','\n'], 2)[0], "Caption");
+        first.LineHeight = first.Height = 22;
+        first.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        first.TextWrapping = TextWrapping.NoWrap;
+        var details = new DockPanel { ClipToBounds = true };
+        var expand = ButtonFor("Ещё", () => { });
+        expand.Padding = Gap(left: 4);
+        expand.Height = 22;
+        expand.FontSize = 14;
+        expand.SetResourceReference(ForegroundProperty, "Primary");
+        expand.VerticalAlignment = VerticalAlignment.Bottom;
+        DockPanel.SetDock(expand, Dock.Right);
+        details.Children.Add(expand);
+        var lines = new Grid();
+        lines.Children.Add(first);
+        lines.Children.Add(description);
+        details.Children.Add(lines);
+        expand.Click += (_, _) =>
+        {
+            bool show = first.Visibility == Visibility.Visible;
+            first.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+            description.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            expand.Content = show ? "Свернуть" : "Ещё";
+        };
+        return details;
     }
 
     private void BeginPlayback(Video item, Grid host)

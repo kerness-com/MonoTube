@@ -27,7 +27,7 @@ internal static class Elements
 
     internal static Emoji.Wpf.TextBlock EmojiLabel(string value, string style = "Body", string color = "Text")
     {
-        var text = new Emoji.Wpf.TextBlock { Style = R<Style>(style), TextTrimming = TextTrimming.CharacterEllipsis, Text = value };
+        var text = new Emoji.Wpf.TextBlock { ColorBlend = false, ClipToBounds = true, Style = R<Style>(style), TextTrimming = TextTrimming.CharacterEllipsis, Text = value };
         text.SetResourceReference(TextBlock.ForegroundProperty, color);
         return text;
     }
