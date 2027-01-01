@@ -257,7 +257,7 @@ public partial class AccountWindow
         card.Loaded += (_, _) =>
         {
             int index = card.Parent is Panel panel ? panel.Children.IndexOf(card) : 0;
-            Theme.Rise(card, index % HomeColumns);
+            Enter(card, index % HomeColumns);
             Pictures.Fill(thumb, item.Thumbnail, related ? 300 : 560, token);
             if (!related) Pictures.Fill(avatar, item.Avatar, 64, token, item.Channel);
         };

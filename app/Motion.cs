@@ -24,7 +24,7 @@ public static partial class Theme
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, motion);
     }
 
-    internal static void Rise(FrameworkElement item, int index = -1)
+    internal static void Rise(FrameworkElement item, int index, Action done)
     {
         if (!SystemParameters.ClientAreaAnimation) return;
         bool card = index >= 0;
@@ -37,7 +37,9 @@ public static partial class Theme
         };
         item.Opacity = 0;
         item.BeginAnimation(UIElement.OpacityProperty, Enter(0, 1));
-        slide.BeginAnimation(TranslateTransform.YProperty, Enter(card ? 16 : 8, 0));
+        var movement = Enter(card ? 16 : 8, 0);
+        movement.Completed += (_, _) => done();
+        slide.BeginAnimation(TranslateTransform.YProperty, movement);
     }
 
     internal static void GrowMenu(object sender, RoutedEventArgs args)
