@@ -137,10 +137,12 @@ public partial class AccountWindow
         main.Children.Add(sponsorBlock);
         if (player != null)
         {
+            double savedSeconds = 0;
             player.SponsorSaved += seconds =>
             {
+                savedSeconds = Math.Max(0, savedSeconds + seconds);
                 Dispatcher.InvokeAsync(() => sponsorText.Text =
-                    $"Сэкономлено на спонсорах: {Math.Round(seconds / 60d, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} мин");
+                    $"Сэкономлено на спонсорах: {Math.Round(savedSeconds / 60d, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} мин");
             };
         }
         var copy = ButtonFor("Копировать ссылку", () =>
@@ -359,6 +361,7 @@ public partial class AccountWindow
         DateTime retryAfter = default;
         double elapsed = 0;
         double? lastPosition = null;
+        view.SponsorSaved += seconds => prefs.Stats.SponsorSeconds = Math.Max(0, prefs.Stats.SponsorSeconds + seconds);
         view.PlaybackInterrupted += () => { lastPosition = null; elapsed = 0; };
         view.ToggleFullScreen += FullScreen;
         view.ToggleMini += ToggleMini;

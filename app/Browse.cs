@@ -263,7 +263,7 @@ public partial class AccountWindow
         };
         void SizeCard()
         {
-            card.Width = related ? 360 : route.Kind == "home" ? double.NaN : CardWidth;
+            card.Width = related ? 360 : route.Kind is "home" or "profile" ? double.NaN : CardWidth;
             double width = related ? 150 : CardWidth;
             double scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
             preview.Height = Math.Round(width * D("ThumbRatio") * scale) / scale;

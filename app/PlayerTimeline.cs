@@ -20,7 +20,7 @@ internal sealed partial class PlayerView
     private CancellationTokenSource? previewRequest;
     private (double Start, double End)[] sponsors = [];
     private readonly HashSet<double> skipped = [];
-    private double undoPosition;
+    private double undoPosition, undoSeconds;
     private long undoUntil;
 
     private static double Fraction(FrameworkElement target, MouseEventArgs e) =>
@@ -46,7 +46,7 @@ internal sealed partial class PlayerView
         skipped.Clear();
         Undo.Visibility = Visibility.Collapsed;
         DrawMarks();
-        SponsorSaved?.Invoke(sponsors.Sum(s => Math.Max(0, s.End - s.Start)));
+
     }
 
     private void DrawMarks()
@@ -97,10 +97,11 @@ internal sealed partial class PlayerView
         {
             if (position < start || position >= end || !skipped.Add(start)) continue;
             undoPosition = start;
+            undoSeconds = Math.Min(end, duration) - position;
+            SponsorSaved?.Invoke(undoSeconds);
             // SponsorBlock timings can refer to an older, longer edit.
             if (end >= duration)
             {
-                TogglePause();
                 Seek(Math.Max(0, duration - .25), true);
             }
             else Seek(end, true);

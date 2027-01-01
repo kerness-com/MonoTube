@@ -115,7 +115,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         };
         Track.LostMouseCapture += (_, _) => { scrubbing = false; HidePreview(); };
         Track.MouseLeave += (_, _) => { if (!scrubbing) HidePreview(); };
-        Undo.Click += (_, _) => { Undo.Visibility = Visibility.Collapsed; Seek(undoPosition, true); if (paused) TogglePause(); };
+        Undo.Click += (_, _) => { Undo.Visibility = Visibility.Collapsed; SponsorSaved?.Invoke(-undoSeconds); Seek(undoPosition, true); if (paused) TogglePause(); };
         if (SystemParameters.ClientAreaAnimation)
             ((RotateTransform)Spinner.RenderTransform).BeginAnimation(RotateTransform.AngleProperty,
                 new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(800)) { RepeatBehavior = RepeatBehavior.Forever });

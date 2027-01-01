@@ -84,7 +84,7 @@ public partial class AccountWindow : Window
         get
         {
             double available = ActualWidth - 2 * Edge + 16;
-            double columns = route.Kind == "home" || route.Library ? HomeColumns : Math.Max(1, Math.Floor(available / 296));
+            double columns = route.Kind is "home" or "profile" || route.Library ? HomeColumns : Math.Max(1, Math.Floor(available / 296));
             return Math.Max(1, Math.Floor(available / columns) - 16);
         }
     }
@@ -375,7 +375,7 @@ public partial class AccountWindow : Window
         Enter(Page);
         try
         {
-            if (next.Kind == "profile") { ShowProfile(); return; }
+            if (next.Kind == "profile") { await ShowProfile(token); return; }
             if (next.Kind == "settings") { Settings(); return; }
             if (next.Kind == "video") { await Watch(next.Video!, token); return; }
             if (next.Kind == "downloads") { DownloadsPage(); return; }
