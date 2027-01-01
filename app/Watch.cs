@@ -27,12 +27,6 @@ public partial class AccountWindow
     private Video? following;
     private DateTime lastSave;
     private StackPanel? queuePanel;
-    private static string TimeLabel(double seconds)
-    {
-        var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
-        return time.TotalHours < 1 ? time.ToString(@"m\:ss") : $"{(int)time.TotalHours}:{time:mm\\:ss}";
-    }
-
     private void UpdateQueuePanel()
     {
         if (queuePanel == null) return;
@@ -141,31 +135,12 @@ public partial class AccountWindow
         var sponsorText = Label("Сэкономлено на спонсорах: 0 мин", "Caption");
         sponsorBlock.Child = sponsorText;
         main.Children.Add(sponsorBlock);
-        var chaptersBlock = new StackPanel { Margin = Gap(bottom: 12) };
-        main.Children.Add(chaptersBlock);
         if (player != null)
         {
             player.SponsorSaved += seconds =>
             {
                 Dispatcher.InvokeAsync(() => sponsorText.Text =
                     $"Сэкономлено на спонсорах: {Math.Round(seconds / 60d, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} мин");
-            };
-            player.ChaptersChanged += times =>
-            {
-                Dispatcher.InvokeAsync(() =>
-                {
-                    chaptersBlock.Children.Clear();
-                    if (times.Count > 1)
-                    {
-                        chaptersBlock.Children.Add(Label("Главы", "H2"));
-                        foreach (var seconds in times.Where(x => x >= 0).Distinct())
-                        {
-                            var button = ButtonFor(TimeLabel(seconds), () => player?.SeekPublic(seconds), "GhostButton");
-                            button.Margin = Gap(bottom: 4);
-                            chaptersBlock.Children.Add(button);
-                        }
-                    }
-                });
             };
         }
         var copy = ButtonFor("Копировать ссылку", () =>
