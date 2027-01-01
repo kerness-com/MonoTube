@@ -25,6 +25,26 @@ internal static class Elements
         return text;
     }
 
+    internal static Emoji.Wpf.TextBlock EmojiLabel(string value, string style = "Body", string color = "Text")
+    {
+        var text = new Emoji.Wpf.TextBlock { Style = R<Style>(style), TextTrimming = TextTrimming.CharacterEllipsis, Text = value };
+        text.SetResourceReference(TextBlock.ForegroundProperty, color);
+        return text;
+    }
+
+    // Keep hyperlinks and seekable timecodes in the same wrapping paragraph.
+    internal static void AppendEmoji(TextBlock block, string value)
+    {
+        int offset = 0;
+        foreach (System.Text.RegularExpressions.Match match in Emoji.Wpf.EmojiData.MatchOne.Matches(value))
+        {
+            if (match.Index > offset) block.Inlines.Add(value[offset..match.Index]);
+            block.Inlines.Add(new Emoji.Wpf.EmojiInline { Text = match.Value });
+            offset = match.Index + match.Length;
+        }
+        if (offset < value.Length) block.Inlines.Add(value[offset..]);
+    }
+
     internal static Button ButtonFor(string title, Action action, string style = "GhostButton", string? icon = null)
     {
         var button = new Button { Style = R<Style>(style), Content = title, Cursor = Cursors.Hand };
@@ -472,7 +492,7 @@ public partial class AccountWindow : Window
             var avatar = Block("Surface", D("ChannelSize"), D("ChannelSize"), true);
             Pictures.Fill(avatar, data.Avatar, 192, scope.Token, data.Title);
             var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = Gap(24, 0, 24), MaxWidth = D("HeroWidth") };
-            name.Children.Add(Label(data.Title, "H1"));
+            name.Children.Add(EmojiLabel(data.Title, "H1"));
             name.Children.Add(Label(data.Subscribers, "Body", "TextSecondary"));
             var info = Line(avatar, name);
             ChannelAction(info, next.Id, data);
@@ -491,13 +511,13 @@ public partial class AccountWindow : Window
                 tabs.Children.Add(button);
             }
             body.Children.Add(tabs);
-            var heading = Label(next.Title, "H2");
+            var heading = EmojiLabel(next.Title, "H2");
             heading.Margin = Gap(bottom: 16);
             body.Children.Add(heading);
         }
         else
         {
-            var title = Label(next.Title == "" ? data.Title : next.Title, "H1");
+            var title = EmojiLabel(next.Title == "" ? data.Title : next.Title, "H1");
             title.Margin = Gap(bottom: 24);
             body.Children.Add(title);
         }

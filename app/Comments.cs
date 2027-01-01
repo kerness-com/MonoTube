@@ -73,13 +73,13 @@ public partial class AccountWindow
             var text = new StackPanel();
             row.Children.Add(text);
             target.Children.Add(row);
-            var author = Label(entry.Author, "Caption");
+            var author = EmojiLabel(entry.Author, "Caption");
             author.FontWeight = FontWeights.SemiBold;
             var date = Label(entry.Date, "Caption", "TextSecondary");
             author.FontSize = date.FontSize = 13;
             date.Margin = Gap(left: 8);
             text.Children.Add(Line(author, date));
-            var message = Label(entry.Body, "Caption");
+            var message = EmojiLabel(entry.Body, "Caption");
             message.LineHeight = 20;
             message.TextWrapping = TextWrapping.Wrap;
             message.MaxHeight = 80;

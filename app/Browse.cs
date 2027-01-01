@@ -182,7 +182,7 @@ public partial class AccountWindow
             details.Children.Add(avatar);
         }
         var lines = new StackPanel();
-        var title = Label(item.Title);
+        var title = EmojiLabel(item.Title);
         title.TextWrapping = TextWrapping.Wrap;
         title.FontWeight = FontWeights.SemiBold;
         title.FontSize = 16;
@@ -200,7 +200,7 @@ public partial class AccountWindow
         title.MouseEnter += (_, _) =>
         {
             if (wheelClock.IsRunning) return;
-            var text = Label(item.Title);
+            var text = EmojiLabel(item.Title);
             text.FontSize = title.FontSize;
             text.FontWeight = title.FontWeight;
             text.LineHeight = title.LineHeight;

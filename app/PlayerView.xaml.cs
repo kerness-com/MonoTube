@@ -342,7 +342,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             var cover = Elements.Block("Surface", 224, 126);
             Pictures.Fill(cover, video.Thumbnail, 448, token);
             panel.Children.Add(cover);
-            var title = Elements.Label(video.Title);
+            var title = Elements.EmojiLabel(video.Title);
             title.TextWrapping = TextWrapping.Wrap;
             title.FontWeight = FontWeights.SemiBold;
             title.Height = 42;

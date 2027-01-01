@@ -120,7 +120,7 @@ public partial class AccountWindow
             frame.Children.Add(player);
         }
         else BeginPlayback(item, frame);
-        var name = Label(item.Title, "H2");
+        var name = EmojiLabel(item.Title, "H2");
         name.FontWeight = FontWeights.Bold;
         name.TextWrapping = TextWrapping.Wrap;
         name.Margin = new Thickness(0,20,0,12);
@@ -170,7 +170,7 @@ public partial class AccountWindow
         var avatar = Block("Surface", 36, 36, true);
         Pictures.Fill(avatar, data.Avatar == "" ? item.Avatar : data.Avatar, 80, token, data.Channel == "" ? item.Channel : data.Channel);
         var info = new StackPanel { Margin = new Thickness(8,0,20,0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 210 };
-        var channelName = Label(data.Channel == "" ? item.Channel : data.Channel, "Caption");
+        var channelName = EmojiLabel(data.Channel == "" ? item.Channel : data.Channel, "Caption");
         channelName.FontWeight = FontWeights.Bold;
         info.Children.Add(channelName);
         var subscribers = Label(data.Subscribers, "Caption", "TextSecondary");
@@ -295,7 +295,7 @@ public partial class AccountWindow
         foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(
             data.Description, @"https?://[^\s<>]+|\b(?:\d{1,2}:)?\d{1,2}:[0-5]\d\b"))
         {
-            description.Inlines.Add(data.Description[offset..match.Index]);
+            AppendEmoji(description, data.Description[offset..match.Index]);
             string value = match.Value;
             var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(value));
             link.SetResourceReference(ForegroundProperty, "Primary");
@@ -307,7 +307,7 @@ public partial class AccountWindow
             description.Inlines.Add(link);
             offset = match.Index + value.Length;
         }
-        description.Inlines.Add(data.Description[offset..]);
+        AppendEmoji(description, data.Description[offset..]);
         if (data.Description.Length > 0)
         {
             var details = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };

@@ -76,7 +76,7 @@ public partial class AccountWindow
 
     private async void Download(Video item)
     {
-        var label = Label(item.Title + " · Подготовка…");
+        var label = EmojiLabel(item.Title + " · Подготовка…");
         if (!transfers.TryAdd(item.Id, label)) { Notify("Загрузка уже идёт"); return; }
         if (route.Kind == "downloads") transferList?.Children.Add(label);
         var partials = new List<string>();
