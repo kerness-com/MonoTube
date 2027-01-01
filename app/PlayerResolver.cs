@@ -7,13 +7,27 @@ namespace MonoTube;
 internal static class PlayerResolver
 {
     internal sealed record Storyboard(int Rows, int Columns, (string Url, double Duration)[] Sheets);
-    internal sealed class Media(string video, string? audio, string? subtitle, Storyboard? preview)
+    internal sealed record Media(string video, string? audio, string? subtitle, Storyboard? preview)
     {
         internal Dictionary<string, string[]> Captions { get; init; } = [];
         internal double[] Chapters { get; init; } = [];
         internal Dictionary<string, string> Tracks { get; init; } = [];
         internal string Original { get; init; } = "";
-        internal string Video => video;
+#if UI_TEST
+        internal double Height, Fps;
+#endif
+        internal string Video { get; init; } = video;
+        internal (int Height, string Codec, string Url)[] Alternatives { get; init; } = [];
+        internal Media? AtQuality(int quality)
+        {
+            if (Audio == null) return null;
+            int cap = quality == 0 ? 1080 : quality;
+            string preferred = cap > 1080 ? "vp9" : "avc1";
+            var best = Alternatives.Where(f => f.Height <= cap)
+                .OrderByDescending(f => f.Height).ThenByDescending(f => f.Codec.StartsWith(preferred, StringComparison.Ordinal))
+                .FirstOrDefault();
+            return best.Url == null ? null : this with { Video = best.Url };
+        }
         internal string? Audio => audio;
         internal string? Subtitle => subtitle;
         internal Storyboard? Preview => preview;
@@ -107,6 +121,17 @@ internal static class PlayerResolver
                     && f.TryGetProperty("protocol", out var protocol) && protocol.GetString() == "https"
                     && f.TryGetProperty("language", out var lang) && lang.GetString() is { Length: > 0 } language
                     && Trusted(Url(f), ".googlevideo.com")) tracks[language] = Url(f);
+        List<(int, string, string)> alternatives = [];
+        if (root.TryGetProperty("formats", out var variants))
+            foreach (var variant in variants.EnumerateArray())
+                if (variant.TryGetProperty("height", out var size) && size.ValueKind == JsonValueKind.Number &&
+                    size.TryGetInt32(out int pixels) && pixels > 0 &&
+                    variant.TryGetProperty("vcodec", out var vc) && vc.GetString() is string codecName &&
+                    (codecName.StartsWith("avc1") || codecName.StartsWith("vp9")) &&
+                    variant.TryGetProperty("acodec", out var ac) && ac.GetString() == "none" &&
+                    variant.TryGetProperty("protocol", out var proto) && proto.GetString() == "https" &&
+                    Trusted(Url(variant), ".googlevideo.com"))
+                    alternatives.Add((pixels, codecName, Url(variant)));
         var original = OriginalLanguage(root);
         if (!tracks.ContainsKey(original))
             original = tracks.Keys.FirstOrDefault(k => k.Split('-')[0] == original.Split('-')[0]) ?? "";
@@ -115,6 +140,11 @@ internal static class PlayerResolver
         var captions = Subtitles(root);
         return (0, new Media(urls[0], urls.ElementAtOrDefault(1), captions.Values.FirstOrDefault()?.FirstOrDefault(), Preview(root))
         {
+#if UI_TEST
+            Height = root.TryGetProperty("height", out var h) && h.ValueKind == JsonValueKind.Number ? h.GetDouble() : 0,
+            Fps = root.TryGetProperty("fps", out var fps) && fps.ValueKind == JsonValueKind.Number ? fps.GetDouble() : 0,
+#endif
+            Alternatives = alternatives.ToArray(),
             Captions = captions,
             Tracks = tracks,
             Original = original,

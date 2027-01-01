@@ -4,7 +4,7 @@ using System.Windows;
 
 namespace MonoTube;
 
-internal sealed class PlayerEngine : IDisposable
+internal sealed partial class PlayerEngine : IDisposable
 {
     private const string Dll = "libmpv-2";
     private const int Flag = 3, Double = 5;
@@ -139,7 +139,13 @@ internal sealed class PlayerEngine : IDisposable
                 case 1: return false;
                 case 2:
                     // mpv_event_log_message contains three pointers, then log_level.
-                    Log("libmpv-level", Marshal.ReadInt32(data, 24));
+                    var message = Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(data, 16)) ?? "";
+                    string category = message.Contains("403") ? "http-forbidden" :
+                        message.Contains("429") ? "http-throttled" :
+                        message.Contains("timed out", StringComparison.OrdinalIgnoreCase) ? "network-timeout" :
+                        message.Contains("audio", StringComparison.OrdinalIgnoreCase) ? "audio-warning" :
+                        message.Contains("seek", StringComparison.OrdinalIgnoreCase) ? "seek-warning" : "libmpv-level";
+                    Log(category, Marshal.ReadInt32(data, 24));
                     break;
                 case 5 when Marshal.ReadInt64(ev, 8) == 1 && Marshal.ReadInt32(ev, 4) < 0: return false;
                 case 5:

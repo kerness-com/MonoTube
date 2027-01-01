@@ -92,16 +92,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Restore.Click += (_, _) => ToggleMini?.Invoke();
         Dismiss.Click += (_, _) => CloseMini?.Invoke();
         Captions.Click += (_, _) => ToggleCaptions();
-        Options.Click += (_, _) => Choose(Options,
-            new[] { "Качество · " + QualityText(quality), "Скорость · " + SpeedText(speed) }
-                .Concat(tracks.Count > 1 ? ["Звук · " + AudioLabel(language)] : Array.Empty<string>()).ToArray(),
-            "", x => x, x => Dispatcher.InvokeAsync(() =>
-            {
-                if (x.StartsWith("Качество")) Choose(Options, Qualities, quality, QualityText,
-                    async q => { if (q != quality) { quality = q; await LoadAsync(position); } });
-                else if (x.StartsWith("Скорость")) Choose(Options, Speeds, speed, SpeedText, SetSpeed);
-                else Choose(Options, tracks.Keys.ToArray(), language, AudioLabel, SwitchAudio);
-            }));
+        Options.Click += (_, _) => OpenOptions();
         Retry.Click += async (_, _) =>
         {
             PlayerResolver.Invalidate(videoId, quality);
@@ -125,7 +116,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         UpdateButtons();
     }
 
-    private PlayerResolver.Media? localMedia;
+    private PlayerResolver.Media? localMedia, activeSource;
     internal Task PlayLocal(PlayerResolver.Media source, double rate, double start)
     {
         localMedia = source;
@@ -145,7 +136,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         return LoadAsync(double.IsFinite(startSeconds) ? Math.Max(0, startSeconds) : 0);
     }
 
-    private bool retried;
+    private int recoveryAttempts;
     private long lastAdvance, badAudioSince;
     internal double ResumePosition => resume;
     internal double MediaDuration => duration;
@@ -153,15 +144,15 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void Recover(string reason)
     {
-        if (retried) { Error("Ошибка воспроизведения"); return; }
         PlayerEngine.Log(reason, resume);
+        if (++recoveryAttempts > 2) { Error("Ошибка воспроизведения"); return; }
         PlayerResolver.Invalidate(videoId, quality);
         _ = LoadAsync(resume, true);
     }
-    private async Task LoadAsync(double start, bool retry = false)
+    private async Task LoadAsync(double start, bool retry = false, PlayerResolver.Media? prepared = null)
     {
         if (disposed) return;
-        retried = retry;
+        if (!retry) recoveryAttempts = 0;
         PlaybackInterrupted?.Invoke();
         Stop();
         request = new();
@@ -178,13 +169,16 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         timer.Start();
         try
         {
-            if (localMedia != null) { Start(localMedia); return; }
+            if ((localMedia ?? prepared) is { } known) { Start(known); return; }
             var id = videoId;
             var cap = quality;
-            var result = await Task.Run(() => retry ? PlayerResolver.Fetch(id, cap, false, token, true) : PlayerResolver.ResolveAsync(id, cap, token), token);
+            // A second attempt uses a fresh primary extraction if the alternate stream failed.
+            var alternate = retry && recoveryAttempts == 1;
+            var result = await Task.Run(() => alternate ? PlayerResolver.Fetch(id, cap, false, token, true) : PlayerResolver.ResolveAsync(id, cap, token), token);
             if (token.IsCancellationRequested) return;
             if (result.Source is not { } source)
             {
+                if (alternate && result.Code is 20 or 23 or 24) { Recover("resolver"); return; }
                 Error(result.Code switch
                 {
                     20 => "Сервер не отвечает",
@@ -203,6 +197,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void Start(PlayerResolver.Media source)
     {
+        activeSource = source;
         captionTracks = source.Captions;
         if (!captionTracks.ContainsKey(captionName)) captionName = captionTracks.Keys.FirstOrDefault() ?? "";
         SubtitleUrl = captionTracks.GetValueOrDefault(captionName)?.FirstOrDefault();
@@ -236,13 +231,17 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         if (paused || scrubbing) lastAdvance = now;
         if (seekStarted != 0 && !current.Ended)
         {
-            if (!current.Buffering && current.HasPosition && Math.Abs(current.Position - seekTarget) < 1)
-                seekStarted = 0;
-            else
+            if (current.Buffering || !current.HasPosition || Math.Abs(current.Position - sentTarget) >= 1)
             {
-                if (now - seekStarted > 6500) Recover("seek-timeout");
+                if (now - seekStarted > 8500) Recover("seek-timeout");
                 return;
             }
+            if (sentTarget != seekTarget)
+            {
+                SendSeek(current);
+                return;
+            }
+            seekStarted = 0;
         }
         if (current.Ended && duration > 0 && duration - resume > 2)
         {
@@ -284,7 +283,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         if (current.Position != position)
         {
             lastAdvance = now;
-            if (badAudioSince == 0 && current.Position > recoveryStart + 3) retried = false;
+            if (badAudioSince == 0 && current.Position > recoveryStart + 3) recoveryAttempts = 0;
         }
         position = resume = current.Position;
         DrawProgress();
@@ -379,18 +378,25 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     }
 
     private long seekStarted;
-    private double seekTarget, recoveryStart;
+    private double seekTarget, sentTarget, recoveryStart;
+
+    private void SendSeek(PlayerEngine current)
+    {
+        sentTarget = seekTarget;
+        lastAdvance = seekStarted = Environment.TickCount64;
+        badAudioSince = 0;
+        current.Command("seek", PlayerEngine.Number(sentTarget), "absolute+exact");
+    }
 
     public void Seek(double seconds, bool exact = false)
     {
-        if (engine == null || duration <= 0 || !double.IsFinite(seconds)) return;
+        if (disposed || ended || request == null || duration <= 0 || !double.IsFinite(seconds)) return;
         position = Math.Clamp(seconds, 0, duration);
         PlaybackInterrupted?.Invoke();
         resume = seekTarget = position;
         PlayerEngine.Log("seek", position);
-        lastAdvance = seekStarted = Environment.TickCount64;
-        badAudioSince = 0;
-        engine.Command("seek", PlayerEngine.Number(position), "absolute+exact");
+        // Serialize network seeks. During reconnection Start reads the latest resume value.
+        if (engine != null && seekStarted == 0) SendSeek(engine);
         DrawProgress();
         Reveal();
     }
@@ -424,7 +430,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         // Open both streams at the same timestamp. Adding another demuxer to
         // the playing file can leave the video waiting on the old audio clock.
         language = selected;
-        _ = LoadAsync(position);
+        _ = LoadAsync(position, prepared: activeSource);
     }
 
     private async void ApplyCaptions()
@@ -642,21 +648,42 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         if (show) Theme.Reveal(SliderHost, 160);
     }
 
-    private void Choose<T>(Button owner, T[] choices, T current, Func<T, string> label, Action<T> choose)
+    private void OpenOptions()
     {
-        menu = new ContextMenu
+        Reveal();
+        var popup = new ContextMenu
         {
-            Width = 280, MaxHeight = Math.Max(160, ActualHeight - 80), PlacementTarget = owner, Placement = System.Windows.Controls.Primitives.PlacementMode.Top,
+            Width = 280, MaxHeight = Math.Max(160, ActualHeight - 80), PlacementTarget = Options,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Top,
             Background = (Brush)FindResource("Surface"), Foreground = (Brush)FindResource("Text"),
             BorderBrush = (Brush)FindResource("BorderBrush")
         };
-        foreach (var item in choices)
+        // Keep the same popup and mouse capture when switching levels.
+        void Section<T>(string name, T[] choices, T current, Func<T, string> label, Action<T> choose)
         {
-            var option = new MenuItem { Header = label(item), IsChecked = Equals(current, item) };
-            option.Click += (_, _) => choose(item);
-            menu.Items.Add(option);
+            var section = new MenuItem { Header = name + " · " + label(current), StaysOpenOnClick = true };
+            popup.Items.Add(section);
+            section.Click += (_, _) =>
+            {
+                popup.Items.Clear();
+                foreach (var item in choices)
+                {
+                    var option = new MenuItem { Header = label(item), IsChecked = Equals(current, item) };
+                    option.Click += (_, _) => choose(item);
+                    popup.Items.Add(option);
+                }
+            };
         }
-        menu.Closed += (_, _) => Reveal();
-        menu.IsOpen = true;
+        Section("Качество", Qualities, quality, QualityText, async q =>
+        {
+            if (q == quality) return;
+            quality = q;
+            await LoadAsync(position, prepared: activeSource?.AtQuality(q));
+        });
+        Section("Скорость", Speeds, speed, SpeedText, SetSpeed);
+        if (tracks.Count > 1) Section("Звук", tracks.Keys.ToArray(), language, AudioLabel, SwitchAudio);
+        menu = popup;
+        popup.Closed += (_, _) => Reveal();
+        popup.IsOpen = true;
     }
 }

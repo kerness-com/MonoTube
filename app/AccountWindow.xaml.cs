@@ -209,7 +209,7 @@ public partial class AccountWindow : Window
     {
         compact = ActualWidth < D("CompactAt");
         bool labels = ActualWidth >= 1216;
-        double side = labels ? 364 : 144;
+        double side = labels ? 388 : 144;
         SearchColumn.Width = new GridLength(Math.Clamp(ActualWidth - 96 - 2 * side, 0, 608));
         foreach (var (button, name) in new[] { (Home, "Главная"), (Subscriptions, "Подписки"), (LibraryTab, "Библиотека") })
         {
