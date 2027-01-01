@@ -188,8 +188,8 @@ public partial class AccountWindow : Window
     {
         compact = ActualWidth < D("CompactAt");
         bool labels = ActualWidth >= 1216;
-        NavigationColumn.MinWidth = labels ? 496 : 272;
-        SearchColumn.Width = new GridLength(Math.Clamp(ActualWidth - 96 - NavigationColumn.MinWidth - 228, 0, 608));
+        NavigationColumn.MinWidth = labels ? 520 : 296;
+        SearchColumn.Width = new GridLength(Math.Clamp(ActualWidth - 16 - NavigationColumn.MinWidth - 236, 0, 608));
         foreach (var (button, name) in new[] { (Home, "Главная"), (Subscriptions, "Подписки"), (LibraryTab, "Библиотека") })
         {
             button.Width = labels ? double.NaN : 44;
