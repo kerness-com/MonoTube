@@ -5,7 +5,7 @@
  <s:Double x:Key="WindowMinHeight">640</s:Double>
  <s:Double x:Key="FormWidth">360</s:Double>
  <s:Double x:Key="LogoSize">48</s:Double>
- <s:Double x:Key="HeaderHeight">72</s:Double>
+ <s:Double x:Key="HeaderHeight">100</s:Double>
  <s:Double x:Key="AvatarSize">36</s:Double>
  <s:Double x:Key="WindowButtonWidth">46</s:Double>
  <s:Double x:Key="WindowButtonHeight">32</s:Double>
@@ -54,7 +54,7 @@
  <Thickness x:Key="End16">0,0,16,0</Thickness>
  <Thickness x:Key="Inset8">8</Thickness>
  <Thickness x:Key="Inset24">24</Thickness>
- <Thickness x:Key="HeaderInset">0,72,0,0</Thickness>
+ <Thickness x:Key="HeaderInset">0,100,0,0</Thickness>
  <Thickness x:Key="NoticePadding">16,10</Thickness>
  <Thickness x:Key="NavEnd">0,0,4,0</Thickness>
  <Thickness x:Key="NavigationLine">0,0,0,2</Thickness>

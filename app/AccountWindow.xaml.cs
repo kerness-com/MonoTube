@@ -148,7 +148,7 @@ public partial class AccountWindow : Window
     {
         loggedIn = SessionStore.Current.Load().Length > 0;
         SignIn.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
-        Scroller.Visibility = Actions.Visibility = Brand.Visibility = Nav.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
+        Scroller.Visibility = Actions.Visibility = Nav.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
         history.Clear();
         if (loggedIn)
         {
@@ -208,8 +208,8 @@ public partial class AccountWindow : Window
     {
         compact = ActualWidth < D("CompactAt");
         bool labels = ActualWidth >= 1216;
-        NavigationColumn.MinWidth = labels ? 520 : 296;
-        SearchColumn.Width = new GridLength(Math.Clamp(ActualWidth - 16 - NavigationColumn.MinWidth - 236, 0, 608));
+        double side = labels ? 364 : 144;
+        SearchColumn.Width = new GridLength(Math.Clamp(ActualWidth - 96 - 2 * side, 0, 608));
         foreach (var (button, name) in new[] { (Home, "Главная"), (Subscriptions, "Подписки"), (LibraryTab, "Библиотека") })
         {
             button.Width = labels ? double.NaN : 44;

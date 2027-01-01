@@ -21,21 +21,29 @@
   <Grid x:Name="Header" Height="{StaticResource HeaderHeight}" VerticalAlignment="Top" MouseLeftButtonDown="DragHeader" Background="Transparent">
    <Border x:Name="Scrim" Background="{StaticResource HeaderShade}"/>
    <Border x:Name="Solid" Background="{DynamicResource Bg}"/>
-   <Grid Margin="16,0,0,0">
-    <Grid.ColumnDefinitions>
-     <ColumnDefinition x:Name="NavigationColumn" Width="*"/>
-     <ColumnDefinition x:Name="SearchColumn" Width="608"/>
-     <ColumnDefinition Width="*"/>
-    </Grid.ColumnDefinitions>
-    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <Button x:Name="Brand" Height="44" Width="Auto" Margin="0,0,16,0" Tag="brand" Click="NavigateClick"
-             Style="{StaticResource HeaderButton}" Padding="0" FontSize="16" FontWeight="SemiBold" AutomationProperties.Name="MonoTube">
+   <Grid Height="36" VerticalAlignment="Top">
+     <Button x:Name="Brand" Height="36" Width="Auto" Margin="16,0,0,0" HorizontalAlignment="Left" Tag="brand" Click="NavigateClick"
+             Style="{StaticResource HeaderButton}" Padding="0" FontSize="14" FontWeight="SemiBold" AutomationProperties.Name="MonoTube">
       <StackPanel Orientation="Horizontal">
-       <Image x:Name="BrandIcon" Source="pack://application:,,,/MonoTube logo.png" Width="40" Height="40" Margin="0,0,8,0"
+       <Image x:Name="BrandIcon" Source="pack://application:,,,/MonoTube logo.png" Width="20" Height="20" Margin="0,0,8,0"
               RenderOptions.BitmapScalingMode="HighQuality"/>
        <TextBlock Text="MonoTube" VerticalAlignment="Center"/>
       </StackPanel>
      </Button>
+    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+     <Button Style="{StaticResource HeaderButton}" Width="46" Height="36" ToolTip="Свернуть" Click="Minimize" local:Theme.Icon="M5 12h14"/>
+     <Button Style="{StaticResource HeaderButton}" Width="46" Height="36" x:Name="MaximizeButton" ToolTip="Развернуть" Click="Maximize"
+             local:Theme.Icon="M6 5H18Q19 5 19 6V18Q19 19 18 19H6Q5 19 5 18V6Q5 5 6 5Z"/>
+     <Button Style="{StaticResource HeaderButton}" Width="46" Height="36" x:Name="CloseButton" BorderBrush="#E81123" ToolTip="Закрыть" Click="Exit" local:Theme.Icon="M6 6l12 12M18 6L6 18"/>
+    </StackPanel>
+   </Grid>
+   <Grid Height="64" Margin="48,36,48,0">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition x:Name="SearchColumn" Width="Auto"/>
+     <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
      <StackPanel x:Name="Nav" Orientation="Horizontal">
       <Button x:Name="Home" Content="Главная" Tag="home" Click="NavigateClick" Style="{StaticResource HeaderTab}"
               local:Theme.Icon="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>
@@ -46,19 +54,13 @@
      </StackPanel>
     </StackPanel>
     <StackPanel Grid.Column="2" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
-     <StackPanel x:Name="Actions" Margin="0,0,146,0" Orientation="Horizontal" VerticalAlignment="Center">
+     <StackPanel x:Name="Actions" Orientation="Horizontal" VerticalAlignment="Center">
       <Button Style="{StaticResource HeaderButton}" ToolTip="Настройки" Click="SettingsClick"
               local:Theme.Icon="M4 7h10M18 7h2M4 17h2M10 17h10 M14 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>
       <Button x:Name="Profile" Margin="8,0,0,0" Width="36" Height="36" Style="{StaticResource HeaderButton}" ToolTip="Профиль" Click="AccountClick">
        <Ellipse x:Name="Avatar" Width="36" Height="36" Fill="#384766"/>
       </Button>
      </StackPanel>
-    </StackPanel>
-    <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
-     <Button Style="{StaticResource HeaderButton}" Width="46" Height="32" ToolTip="Свернуть" Click="Minimize" local:Theme.Icon="M5 12h14"/>
-     <Button Style="{StaticResource HeaderButton}" Width="46" Height="32" x:Name="MaximizeButton" ToolTip="Развернуть" Click="Maximize"
-             local:Theme.Icon="M6 5H18Q19 5 19 6V18Q19 19 18 19H6Q5 19 5 18V6Q5 5 6 5Z"/>
-     <Button Style="{StaticResource HeaderButton}" Width="46" Height="32" x:Name="CloseButton" BorderBrush="#E81123" ToolTip="Закрыть" Click="Exit" local:Theme.Icon="M6 6l12 12M18 6L6 18"/>
     </StackPanel>
     <Grid Grid.Column="1" x:Name="SearchArea" MaxWidth="560" Margin="24,0" Visibility="{Binding Visibility, ElementName=Actions}">
       <TextBox x:Name="Query" Style="{StaticResource SearchBox}" Background="{DynamicResource Surface}" FontSize="14"
