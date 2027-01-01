@@ -73,7 +73,7 @@ public partial class AccountWindow
                 label.Margin = Gap(bottom: 16);
                 return label;
             }
-            var resume = new StackPanel { Visibility = Visibility.Collapsed, Margin = Gap(bottom: 8) };
+            var resume = new StackPanel { Visibility = Visibility.Collapsed };
             resume.Children.Add(Heading("Продолжить просмотр"));
             resumeGrid = HomeGrid();
             resume.Children.Add(resumeGrid);

@@ -34,6 +34,9 @@ internal sealed class Preferences
 
     public void Save()
     {
+#if UI_TEST
+        if (App.Testing) return;
+#endif
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FileName)!);

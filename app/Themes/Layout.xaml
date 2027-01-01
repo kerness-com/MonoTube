@@ -38,6 +38,7 @@
  <s:Double x:Key="TabLine">2</s:Double>
  <s:Double x:Key="ThumbRatio">0.5625</s:Double>
  <s:Double x:Key="SmallIcon">16</s:Double>
+ <s:Double x:Key="Space20">20</s:Double>
  <s:Double x:Key="Space24">24</s:Double>
  <s:Double x:Key="Space48">48</s:Double>
  <s:Double x:Key="Space4">4</s:Double>

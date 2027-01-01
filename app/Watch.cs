@@ -79,6 +79,9 @@ public partial class AccountWindow
         UpdateQueuePanel();
         var relatedTitle = Label("Похожие", "H2");
         relatedTitle.Margin = Gap(bottom: 16);
+        var separator = Block("BorderBrush", height: 1);
+        separator.Margin = Gap(top: 20, bottom: 20);
+        side.Children.Add(separator);
         side.Children.Add(relatedTitle);
         var relatedGrid = new WrapPanel();
         side.Children.Add(relatedGrid);
@@ -99,7 +102,6 @@ public partial class AccountWindow
             columns.ColumnDefinitions[1].Width = new GridLength(sidebar);
             Grid.SetRow(side, wide ? 1 : 0);
             Grid.SetColumn(side, wide ? 0 : 1);
-            relatedTitle.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
             side.Margin = wide ? Gap(top: 24, right: -16) : Gap(left: 24);
             relatedGrid.ItemWidth = wide ? 376 : 360;
             double width = Math.Max(0, Root.ActualWidth - 96 - sidebar);
@@ -283,7 +285,9 @@ public partial class AccountWindow
         main.Children.Add(controls);
         var box = Block("Surface");
         box.Padding = new Thickness(16);
-        box.Margin = Gap(top: 16, bottom: 32);
+        box.Margin = Gap(top: 20);
+        box.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+        box.BorderThickness = new Thickness(1);
         var content = new StackPanel();
         box.Child = content;
         main.Children.Add(box);
@@ -437,6 +441,9 @@ public partial class AccountWindow
 
     private static async Task MarkWatched(string id, double start, double end)
     {
+#if UI_TEST
+        if (App.Testing) return;
+#endif
         var nonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))
             .Replace('+', '-').Replace('/', '_');
         await Catalog.Request(new { kind = "watched", id, nonce, start, end }, domainOnly: true);

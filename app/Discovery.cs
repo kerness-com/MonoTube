@@ -79,7 +79,7 @@ public partial class AccountWindow
             if (!feedCards.TryGetValue(video, out var card))
             {
                 card = Card(video);
-                card.Margin = Gap(right: 16, bottom: route.Kind == "home" || route.Library ? 32 : 24);
+                card.Margin = Gap(right: 16, bottom: route.Kind == "home" ? 40 : route.Library ? 32 : 24);
                 feedCards.Add(video, card);
             }
             return card;
@@ -99,7 +99,7 @@ public partial class AccountWindow
             foreach (var video in Selected(resumeItems.Where(Allowed)).Take(columns))
             {
                 var card = Card(video, transient: true);
-                card.Margin = Gap(right: 16, bottom: 32);
+                card.Margin = Gap(right: 16, bottom: 40);
                 resumeGrid.Children.Add(card);
                 excluded.Add(video.Id);
             }

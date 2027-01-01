@@ -5,6 +5,9 @@ namespace MonoTube;
 
 public partial class App : Application
 {
+#if UI_TEST
+    internal static bool Testing { get; private set; }
+#endif
     private Mutex? singleInstance;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -35,8 +38,14 @@ public partial class App : Application
             }
             singleInstance = new Mutex(false, @"Local\MonoTube-v2", out bool first);
             if (!first) { Shutdown(0); return; }
+#if UI_TEST
+            Testing = e.Args.Length > 0;
+#endif
             MainWindow = new AccountWindow();
             MainWindow.Show();
+#if UI_TEST
+            if (e.Args.Length > 0) await ((AccountWindow)MainWindow).RunChecks(e.Args[0]);
+#endif
         }
         catch
         {

@@ -11,6 +11,12 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(UiTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);UI_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UiTest)' == 'true'">
+    <Compile Include="../tests/UiTest.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
     <Resource Include="../MonoTube.ico" Link="MonoTube.ico" />

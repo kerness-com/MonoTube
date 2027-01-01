@@ -80,6 +80,7 @@
      <Button local:Theme.Icon="M5 11a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M16 16l4 4" Margin="0,0,9,0" Foreground="{DynamicResource TextSecondary}" Style="{StaticResource HeaderButton}" ToolTip="Поиск (Ctrl+K)" Click="SearchClick" HorizontalAlignment="Right"/>
     </Grid>
    </Grid>
+   <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource BorderBrush}" IsHitTestVisible="False"/>
   </Grid>
   <Border x:Name="Offline" Visibility="Collapsed" Background="{DynamicResource Surface}" VerticalAlignment="Top" Margin="{StaticResource HeaderInset}" Padding="{StaticResource Inset8}">
    <TextBlock Style="{StaticResource Body}" Text="Нет подключения к сети" HorizontalAlignment="Center"/>

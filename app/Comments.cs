@@ -11,6 +11,9 @@ public partial class AccountWindow
         var block = new StackPanel { MaxWidth = 820, Margin = Gap(top: 32), HorizontalAlignment = HorizontalAlignment.Left };
         block.SetBinding(WidthProperty, new System.Windows.Data.Binding("ActualWidth") { Source = parent });
         parent.Children.Add(block);
+        var separator = Block("BorderBrush", height: 1);
+        separator.Margin = Gap(bottom: 20);
+        block.Children.Add(separator);
         string initial = continuation, create = "", newest = "", popular = "";
         var title = Label("Комментарии", "H2");
         var sort = ButtonFor("Популярные  ▾", () => {}, "GhostButton");
