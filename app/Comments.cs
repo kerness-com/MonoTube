@@ -95,6 +95,7 @@ public partial class AccountWindow
                     await Catalog.Request(new { kind = "likeComment", action = entry.LikeToken }, token);
                     like.SetResourceReference(BackgroundProperty, "Text");
                     like.SetResourceReference(ForegroundProperty, "Bg");
+                    Theme.Like(like);
                     Notify("Лайк поставлен");
                 }
                 catch

@@ -110,6 +110,7 @@ public partial class AccountWindow
                 track.ColumnDefinitions.Add(new() { Width = new GridLength(max - value, GridUnitType.Star) });
                 var bar = Block("Primary", height: 8);
                 bar.CornerRadius = new CornerRadius(4);
+                bar.Loaded += (_, _) => Theme.GrowBar(bar);
                 track.Children.Add(bar);
                 row.Children.Add(track);
                 stack.Children.Add(row);

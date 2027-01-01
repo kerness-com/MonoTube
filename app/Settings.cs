@@ -80,7 +80,7 @@ public partial class AccountWindow
             var track = Block("SurfaceHover", 40, 22);
             track.CornerRadius = new CornerRadius(6);
             var knob = Block("OnPrimary", 16, 16, true);
-            knob.CornerRadius = new CornerRadius(4);
+            knob.CornerRadius = new CornerRadius(8);
             knob.Margin = new Thickness(3,0,3,0);
             var travel = new System.Windows.Media.TranslateTransform();
             knob.RenderTransform = travel;
@@ -89,7 +89,7 @@ public partial class AccountWindow
             button.Content = track;
             void Paint(bool animate = false)
             {
-                Theme.SlideSwitch(travel, enabled, animate);
+                Theme.SlideSwitch(knob, enabled, animate);
                 knob.SetResourceReference(BackgroundProperty, enabled ? "OnPrimary" : "Text");
                 track.SetResourceReference(BackgroundProperty, enabled ? "Primary" : "SurfaceHover");
             }

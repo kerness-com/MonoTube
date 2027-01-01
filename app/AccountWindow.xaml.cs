@@ -266,10 +266,7 @@ public partial class AccountWindow : Window
     {
         Message.Text = message;
         Notice.Visibility = Visibility.Visible;
-        Fade(Notice, 0, 1, "MenuDuration");
-        var slide = new TranslateTransform();
-        Notice.RenderTransform = slide;
-        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, Theme.Motion(160)));
+        Theme.Reveal(Notice, 160);
         noticeTimer.Stop();
         noticeTimer.Start();
     }
@@ -382,6 +379,7 @@ public partial class AccountWindow : Window
         var token = scope.Token;
         filter = 0;
         ResetFeed();
+        FinishEntrances();
         Page.Children.Clear();
         StopWheel();
         Scroller.ScrollToTop();

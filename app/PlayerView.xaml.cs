@@ -266,6 +266,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         {
             ended = paused = true;
             EndScreen.Visibility = Visibility.Visible;
+            Theme.Reveal(EndScreen, 260);
             Stop();
             UpdateButtons();
             Reveal();
@@ -629,7 +630,8 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     {
         if (Volume.IsMouseCaptured) return;
         double width = show ? Volume.Width + Volume.Margin.Left + Volume.Margin.Right : 0;
-        SliderHost.BeginAnimation(WidthProperty, new DoubleAnimation(width, Theme.Motion("HoverDuration")));
+        SliderHost.Width = width;
+        if (show) Theme.Reveal(SliderHost, 160);
     }
 
     private void Choose<T>(Button owner, T[] choices, T current, Func<T, string> label, Action<T> choose)

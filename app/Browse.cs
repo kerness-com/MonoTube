@@ -281,6 +281,7 @@ public partial class AccountWindow
         else Responsive(SizeCard);
         void Highlight(bool hover)
         {
+            Theme.Preview(thumb, hover);
             preview.Effect = hover ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 36, Opacity = .45, Direction = 270, ShadowDepth = 14 } : null;
             title.Opacity = home || hover ? 1 : .94;
             Panel.SetZIndex(card, hover ? 1 : 0);
