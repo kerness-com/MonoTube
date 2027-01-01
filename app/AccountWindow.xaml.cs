@@ -355,7 +355,7 @@ public partial class AccountWindow : Window
         results = null;
         resumeGrid = null;
         resumeItems = [];
-        pendingResume = null;
+        feedMoved = false;
         displayed.Clear();
         feedCards.Clear();
         loadedVideos.Clear();
@@ -413,15 +413,15 @@ public partial class AccountWindow : Window
             }
             var data = await Catalog.Get(next.Kind, next.Id, token: token);
             if (token.IsCancellationRequested) return;
-            Page.Children.Clear();
             if (home)
             {
-                // Cached cards still belong to the previous WPF grid.
-                ResetFeed();
+                // Never discard already visible cards when the network snapshot arrives.
+                if (results == null) Page.Children.Clear();
                 await Front(data, token);
             }
             else
             {
+                Page.Children.Clear();
                 var body = Body();
                 Heading(body, next, data);
                 if (next.Kind is "subscriptions" or "search" or "channel") Filters(body);
@@ -435,6 +435,11 @@ public partial class AccountWindow : Window
         catch (Exception ex)
         {
             if (token.IsCancellationRequested) return;
+            if (home && results != null && loadedVideos.Count > 0 && ex is CatalogException)
+            {
+                Notify("Не удалось обновить ленту");
+                return;
+            }
             Page.Children.Clear();
             CrashLog.Write($"page {next.Kind}", ex);
             resize.Clear();
@@ -537,12 +542,7 @@ public partial class AccountWindow : Window
     {
         if (e.OriginalSource != Scroller) return;
         if (e.VerticalChange != 0) FinishEntrances();
-        if (pendingResume != null && Scroller.VerticalOffset == 0 && e.VerticalChange < 0)
-        {
-            resumeItems = pendingResume;
-            pendingResume = null;
-            ShowVideos();
-        }
+        if (e.VerticalChange > 0 && results != null) feedMoved = true;
         if (more == "" || fetching || results == null || Scroller.ScrollableHeight - Scroller.VerticalOffset > CardWidth) return;
         fetching = true;
         var token = scope.Token;

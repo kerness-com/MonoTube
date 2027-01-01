@@ -35,6 +35,7 @@ public partial class AccountWindow
     {
         if (Scroller.ScrollableHeight <= 0 || e.Delta == 0) return;
         e.Handled = true;
+        if (results != null) feedMoved = true;
         FinishEntrances();
         double step = SystemParameters.WheelScrollLines < 0
             ? Scroller.ViewportHeight : SystemParameters.WheelScrollLines * 16 * 1.5;

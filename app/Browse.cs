@@ -58,27 +58,30 @@ public partial class AccountWindow
         return grid;
     }
     private Video[] resumeItems = [];
-    private Video[]? pendingResume;
+    private bool feedMoved;
 
     private async Task Front(Feed data, CancellationToken token, bool preview = false)
     {
-        var body = new StackPanel { Margin = new Thickness(48, 8, 48, 48) };
-        Page.Children.Add(body);
-        Filters(body);
-        TextBlock Heading(string text)
+        if (results == null)
         {
-            var label = Label(text, "H2");
-            label.Margin = Gap(bottom: 16);
-            return label;
+            var body = new StackPanel { Margin = new Thickness(48, 8, 48, 48) };
+            Page.Children.Add(body);
+            Filters(body);
+            TextBlock Heading(string text)
+            {
+                var label = Label(text, "H2");
+                label.Margin = Gap(bottom: 16);
+                return label;
+            }
+            var resume = new StackPanel { Visibility = Visibility.Collapsed, Margin = Gap(bottom: 8) };
+            resume.Children.Add(Heading("Продолжить просмотр"));
+            resumeGrid = HomeGrid();
+            resume.Children.Add(resumeGrid);
+            body.Children.Add(resume);
+            body.Children.Add(Heading("Для вас"));
+            results = HomeGrid();
+            body.Children.Add(results);
         }
-        var resume = new StackPanel { Visibility = Visibility.Collapsed, Margin = Gap(bottom: 8) };
-        resume.Children.Add(Heading("Продолжить просмотр"));
-        resumeGrid = HomeGrid();
-        resume.Children.Add(resumeGrid);
-        body.Children.Add(resume);
-        body.Children.Add(Heading("Для вас"));
-        results = HomeGrid();
-        body.Children.Add(results);
         Append(preview ? data with { Continuation = "" } : data);
         if (preview) return;
         prefs.FeedCache = System.Text.Json.JsonSerializer.Serialize(data);
@@ -102,8 +105,7 @@ public partial class AccountWindow
             .DistinctBy(v => v.Id).ToArray();
         // History may arrive after the user has already left the first row.
         // Do not insert a row above the moving viewport or remove its duplicates.
-        if (Scroller.VerticalOffset > 0 || wheelClock.IsRunning) pendingResume = recentItems;
-        else resumeItems = recentItems;
+        if (!feedMoved && Scroller.VerticalOffset == 0 && !wheelClock.IsRunning) resumeItems = recentItems;
         var previousLayout = (Width: -1d, Columns: 0);
         Responsive(() =>
         {
