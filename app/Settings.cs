@@ -124,7 +124,6 @@ public partial class AccountWindow
             x => x == 0 ? "Авто" : x + "p", x => prefs.Quality = x), "Для новых видео");
         Row("Продолжать с места остановки", Toggle(prefs.ContinuePlayback, x => prefs.ContinuePlayback = x));
         Row("Скорость", Choice([.5, .75, 1, 1.25, 1.5, 1.75, 2], prefs.Speed, x => x + "×", x => prefs.Speed = x));
-        Row("Автопродолжение", Toggle(prefs.AutoPlay, x => prefs.AutoPlay = x));
         Section("Горячие клавиши");
         foreach (var (action, label) in shortcuts)
         {

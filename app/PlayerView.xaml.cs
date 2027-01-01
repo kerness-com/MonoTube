@@ -57,6 +57,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     public PlayerView()
     {
         InitializeComponent();
+        Again.Click += (_, _) => TogglePause();
         PresentationSource.AddSourceChangedHandler(this, SourceChanged);
         LayoutUpdated += LayoutChanged;
         timer.Tick += (_, _) => Tick();
@@ -165,6 +166,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         var token = request.Token;
         recoveryStart = position = resume = start;
         ended = attached = false;
+        EndScreen.Visibility = Visibility.Collapsed;
         SubtitleUrl = null;
         Failure.Visibility = Visibility.Collapsed;
         Spinner.Visibility = Visibility.Visible;
@@ -263,6 +265,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         if (current.Ended)
         {
             ended = paused = true;
+            EndScreen.Visibility = Visibility.Visible;
             Stop();
             UpdateButtons();
             Reveal();
@@ -328,6 +331,33 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Disconnect();
         Stop();
         ((RotateTransform)Spinner.RenderTransform).BeginAnimation(RotateTransform.AngleProperty, null);
+    }
+
+    internal void SetSuggestions(IEnumerable<Video> videos, Action<Video> open, CancellationToken token)
+    {
+        Suggestions.Children.Clear();
+        foreach (var video in videos.Where(v => v.Id.Length > 0 && v.Id != videoId).DistinctBy(v => v.Id).Take(3))
+        {
+            var panel = new StackPanel();
+            var cover = Elements.Block("Surface", 224, 126);
+            Pictures.Fill(cover, video.Thumbnail, 448, token);
+            panel.Children.Add(cover);
+            var title = Elements.Label(video.Title);
+            title.TextWrapping = TextWrapping.Wrap;
+            title.FontWeight = FontWeights.SemiBold;
+            title.Height = 42;
+            title.LineHeight = 20;
+            title.Margin = new Thickness(0,8,0,0);
+            panel.Children.Add(title);
+            panel.Children.Add(Elements.Label(video.Channel, "Caption", "TextSecondary"));
+            var button = Elements.ButtonFor("", () => open(video));
+            button.Width = 224;
+            button.Height = double.NaN;
+            button.Padding = default;
+            button.Content = panel;
+            button.ToolTip = video.Title;
+            Suggestions.Children.Add(button);
+        }
     }
 
     private void TogglePause()
@@ -470,10 +500,10 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         bool show = mini || paused || failed || scrubbing || Bar.IsMouseOver || Volume.IsMouseCaptured || menu?.IsOpen == true
             || Environment.TickCount64 - lastInput < 2500;
         Cursor = show ? null : Cursors.None;
-        Bar.Visibility = VisibleIf(!mini && show && !failed);
+        Bar.Visibility = VisibleIf(!ended && !mini && show && !failed);
         Compact.Visibility = VisibleIf(mini && (IsMouseOver || Overlay.IsMouseOver));
         MiniPlay.Visibility = VisibleIf(!failed && Spinner.Visibility != Visibility.Visible);
-        Shade.Visibility = VisibleIf(!mini && show);
+        Shade.Visibility = VisibleIf(!ended && !mini && show);
         if (!show) HidePreview();
         UpdateOverlays();
     }

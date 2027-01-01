@@ -135,6 +135,16 @@
             <Path Data="M6.92 6.92 A18.5 18.5 0 0 1 33.08 6.92" Stroke="White" StrokeThickness="3"/>
         </Grid>
         </Popup>
+        <Viewbox x:Name="EndScreen" Visibility="Collapsed" StretchDirection="DownOnly" Margin="12">
+            <StackPanel Width="720">
+                <TextBlock Text="Что посмотреть дальше" Style="{StaticResource H2}" Margin="8,0,0,16"/>
+                <UniformGrid x:Name="Suggestions" Columns="3"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+                    <Button x:Name="Again" Style="{StaticResource SecondaryButton}" Content="Смотреть заново"/>
+                    <Button x:Name="NextQueued" Style="{StaticResource SecondaryButton}" Content="Из очереди" Margin="8,0,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+            </StackPanel>
+        </Viewbox>
         <StackPanel x:Name="Failure" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock x:Name="Message" Style="{StaticResource Body}" TextAlignment="Center" Margin="{StaticResource HoverPadding}"/>
             <Button x:Name="Retry" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Content="Повторить"/>

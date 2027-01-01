@@ -24,7 +24,6 @@ public partial class AccountWindow
     private WindowState previousState;
     private ResizeMode previousResize;
     private Video? playing;
-    private Video? following;
     private DateTime lastSave;
     private StackPanel? queuePanel;
     private void UpdateQueuePanel()
@@ -77,6 +76,7 @@ public partial class AccountWindow
         queuePanel.Children.Add(Label("Очередь пуста", "Caption", "TextSecondary"));
         side.Children.Add(queueTitle);
         side.Children.Add(queuePanel);
+        UpdateQueuePanel();
         var relatedTitle = Label("Похожие", "H2");
         relatedTitle.Margin = Gap(bottom: 16);
         side.Children.Add(relatedTitle);
@@ -162,7 +162,7 @@ public partial class AccountWindow
             return;
         }
         if (token.IsCancellationRequested) return;
-        following = data.Items.FirstOrDefault();
+        player?.SetSuggestions(data.Items, Open, token);
         if (data.Title.Length != 0) name.Text = data.Title;
         var channelId = data.ChannelId.StartsWith("UC", StringComparison.Ordinal) ? data.ChannelId : item.ChannelId;
         var avatar = Block("Surface", 36, 36, true);
@@ -371,9 +371,11 @@ public partial class AccountWindow
             prefs.Stats.Completed++;
             prefs.Resume.Remove(item.Id);
             prefs.Save();
-            if (item.Local) return;
-            if (queue.TryDequeue(out var nextVideo)) { UpdateQueuePanel(); Open(nextVideo); }
-            else if (prefs.AutoPlay && following != null) Open(following);
+            view.NextQueued.Visibility = queue.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        };
+        view.NextQueued.Click += (_, _) =>
+        {
+            if (player == view && queue.TryDequeue(out var nextVideo)) Open(nextVideo);
         };
         view.PositionChanged += async (pos, duration) =>
         {
@@ -454,7 +456,7 @@ public partial class AccountWindow
         if (!old.Finished && playing != null && old.MediaDuration > 0)
             prefs.Resume[playing.Id] = new(old.ResumePosition, old.MediaDuration);
         prefs.Save();
-        playing = following = null;
+        playing = null;
         viewport = null;
     }
 
