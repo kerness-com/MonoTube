@@ -437,7 +437,7 @@ public partial class AccountWindow
                 finally { sending = false; }
             }
         };
-        double start = prefs.ContinuePlayback && prefs.Resume.TryGetValue(item.Id, out var saved) && saved.Seconds < saved.Duration - 5
+        double start = prefs.ContinuePlayback && prefs.Resume.TryGetValue(item.Id, out var saved) && saved.Seconds < saved.Duration
             ? saved.Seconds : 0;
         if (item.Local) _ = view.PlayLocal(LocalMedia(item.Id), prefs.Speed, start);
         else _ = Play(view, item.Id, start);
@@ -468,6 +468,7 @@ public partial class AccountWindow
         if (player is not { } old) return;
         if (fullScreen) FullScreen();
         player = null;
+        old.Dispose();
         if (old.Parent is Panel previous) previous.Children.Remove(old);
         if (mini is { } window)
         {
@@ -475,7 +476,8 @@ public partial class AccountWindow
             window.Content = null;
             window.Close();
         }
-        old.Dispose();
+        if (!old.Finished && playing != null && old.MediaDuration > 0)
+            prefs.Resume[playing.Id] = new(old.ResumePosition, old.MediaDuration);
         prefs.Save();
         playing = following = null;
         viewport = null;
@@ -584,6 +586,7 @@ public partial class AccountWindow
         {
             var old = mini;
             mini = null;
+            player.ParkVideo();
             old.Content = null;
             old.Close();
             player.IsMini = false;
@@ -616,6 +619,7 @@ public partial class AccountWindow
         });
         player.IsMini = true;
         window.SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)?.AddHook(KeepRatio);
+        window.Closing += (_, _) => { if (mini == window) player?.ParkVideo(); };
         window.Closed += (_, _) =>
         {
             if (mini != window) return;

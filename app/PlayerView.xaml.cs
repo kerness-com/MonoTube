@@ -35,6 +35,8 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     private ContextMenu? menu;
     private Window? owner;
 
+    internal void ParkVideo() => engine?.Park();
+
     public bool IsMini
     {
         get => mini;
@@ -144,6 +146,18 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     }
 
     private bool retried;
+    private long lastAdvance, badAudioSince;
+    internal double ResumePosition => resume;
+    internal double MediaDuration => duration;
+    internal bool Finished => ended;
+
+    private void Recover(string reason)
+    {
+        if (retried) { Error("Ошибка воспроизведения"); return; }
+        PlayerEngine.Log(reason, resume);
+        PlayerResolver.Invalidate(videoId, quality);
+        _ = LoadAsync(resume, true);
+    }
     private async Task LoadAsync(double start, bool retry = false)
     {
         if (disposed) return;
@@ -152,7 +166,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Stop();
         request = new();
         var token = request.Token;
-        position = resume = start;
+        recoveryStart = position = resume = start;
         ended = attached = false;
         SubtitleUrl = null;
         Failure.Visibility = Visibility.Collapsed;
@@ -204,6 +218,8 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         if (!tracks.ContainsKey(language)) language = originalLanguage;
         if (tracks.Count > 1 && tracks.TryGetValue(language, out string? track))
             source = new PlayerResolver.Media(source.Video, track, source.Subtitle, storyboard);
+        lastAdvance = Environment.TickCount64;
+        badAudioSince = 0;
         engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
         UpdateButtons();
     }
@@ -215,22 +231,32 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         var current = engine;
         if (current == null) return;
         bool wasLoaded = current.Loaded;
-        if (!current.Poll())
+        if (!current.Poll()) { Recover("engine-error"); return; }
+        long now = Environment.TickCount64;
+        if (paused || scrubbing) lastAdvance = now;
+        if (seekStarted != 0 && !current.Ended)
         {
-            if (seekStarted != 0)
-            {
+            if (!current.Buffering && current.HasPosition && Math.Abs(current.Position - seekTarget) < 1)
                 seekStarted = 0;
-                _ = LoadAsync(seekTarget);
-            }
-            else if (localMedia == null && !retried && !current.Loaded)
+            else
             {
-                PlayerResolver.Invalidate(videoId, quality);
-                _ = LoadAsync(resume, true);
+                if (now - seekStarted > 6500) Recover("seek-timeout");
+                return;
             }
-            else Error("Ошибка воспроизведения");
+        }
+        if (current.Ended && duration > 0 && duration - resume > 2)
+        {
+            Recover("early-eof");
             return;
         }
-        if (RecoverSeek(current)) return;
+        if (!current.Ended && now - lastAdvance > 15000) { Recover("stall"); return; }
+        if (!paused && !scrubbing && current.Loaded && !current.Buffering && current.CheckAudio &&
+            (current.AudioTime is not double pts || Math.Abs(pts - current.Position) > 1))
+        {
+            if (badAudioSince == 0) badAudioSince = now;
+            if (now - badAudioSince > 4500) { Recover("audio-clock"); return; }
+        }
+        else badAudioSince = 0;
         Spinner.Visibility = VisibleIf(current.Buffering);
         if (!wasLoaded && current.Loaded)
         {
@@ -247,12 +273,17 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             Ended?.Invoke();
             return;
         }
-        if (duration != current.Duration)
+        if (current.Duration > 0 && duration != current.Duration)
         {
             duration = current.Duration;
             DrawMarks();
         }
-        if (!current.Loaded || scrubbing || current.Buffering) return;
+        if (!current.Loaded || !current.HasPosition || scrubbing || current.Buffering) return;
+        if (current.Position != position)
+        {
+            lastAdvance = now;
+            if (badAudioSince == 0 && current.Position > recoveryStart + 3) retried = false;
+        }
         position = resume = current.Position;
         DrawProgress();
         if (duration <= 0 || paused) return;
@@ -314,34 +345,18 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     }
 
     private long seekStarted;
-    private double seekTarget;
-
-    private bool RecoverSeek(PlayerEngine current)
-    {
-        if (seekStarted == 0 || scrubbing) return false;
-        if (paused) { seekStarted = Environment.TickCount64; return false; }
-        if (current.AudioTime is double audio && Math.Abs(audio - current.Position) < .5 &&
-            Math.Abs(current.Position - seekTarget) < 8 && !current.Buffering && !current.Ended &&
-            Environment.TickCount64 - seekStarted >= 500)
-        {
-            seekStarted = 0;
-            return false;
-        }
-        if (!current.Ended && Environment.TickCount64 - seekStarted < 4500) return false;
-        // Reopen once at the requested time if the external demuxer lost its clock.
-        seekStarted = 0;
-        _ = LoadAsync(seekTarget);
-        return true;
-    }
+    private double seekTarget, recoveryStart;
 
     public void Seek(double seconds, bool exact = false)
     {
         if (engine == null || duration <= 0 || !double.IsFinite(seconds)) return;
         position = Math.Clamp(seconds, 0, duration);
         PlaybackInterrupted?.Invoke();
-        seekTarget = position;
-        seekStarted = engine.CheckAudio && localMedia == null && duration - position > 2 ? Environment.TickCount64 : 0;
-        engine.Command("seek", PlayerEngine.Number(position), exact ? "absolute+exact" : "absolute+keyframes");
+        resume = seekTarget = position;
+        PlayerEngine.Log("seek", position);
+        lastAdvance = seekStarted = Environment.TickCount64;
+        badAudioSince = 0;
+        engine.Command("seek", PlayerEngine.Number(position), "absolute+exact");
         DrawProgress();
         Reveal();
     }

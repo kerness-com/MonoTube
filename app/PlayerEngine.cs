@@ -16,7 +16,24 @@ internal sealed class PlayerEngine : IDisposable
     [DllImport(Dll)] private static extern int mpv_observe_property(nint handle, ulong id, string name, int format);
     [DllImport(Dll)] private static extern nint mpv_wait_event(nint handle, double timeout);
     [DllImport(Dll)] private static extern void mpv_terminate_destroy(nint handle);
+    [DllImport(Dll)] private static extern int mpv_request_log_messages(nint handle, string level);
     private readonly nint handle;
+    internal bool HasPosition { get; private set; }
+
+    // Only fixed event names and numeric fields cross the log boundary.
+    internal static void Log(string stage, double value)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonoTube-v2", "logs");
+            System.IO.Directory.CreateDirectory(dir);
+            string file = System.IO.Path.Combine(dir, "mpv.log");
+            if (System.IO.File.Exists(file) && new System.IO.FileInfo(file).Length > 1048576)
+                System.IO.File.Move(file, file + ".old", true);
+            System.IO.File.AppendAllText(file, $"{DateTime.UtcNow:O} {stage} {Number(value)}{Environment.NewLine}");
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { }
+    }
     private readonly PlayerHost host;
     private bool disposed;
     internal double Position { get; private set; }
@@ -71,6 +88,8 @@ internal sealed class PlayerEngine : IDisposable
                 CheckAudio = true;
             }
             Check(mpv_initialize(handle));
+            Check(mpv_request_log_messages(handle, "warn"));
+            Log("open", start);
             Check(mpv_observe_property(handle, 1, "time-pos", Double));
             Check(mpv_observe_property(handle, 2, "duration", Double));
             Check(mpv_observe_property(handle, 3, "demuxer-cache-time", Double));
@@ -118,11 +137,17 @@ internal sealed class PlayerEngine : IDisposable
             {
                 case 0: return true;
                 case 1: return false;
+                case 2:
+                    // mpv_event_log_message contains three pointers, then log_level.
+                    Log("libmpv-level", Marshal.ReadInt32(data, 24));
+                    break;
                 case 5 when Marshal.ReadInt64(ev, 8) == 1 && Marshal.ReadInt32(ev, 4) < 0: return false;
                 case 5:
                     if (completion.Remove((ulong)Marshal.ReadInt64(ev, 8), out var done)) done(Marshal.ReadInt32(ev, 4) >= 0);
                     break;
                 case 7:
+                    Log("end-reason", Marshal.ReadInt32(data));
+                    Log("end-error", Marshal.ReadInt32(data, 4));
                     if (Marshal.ReadInt32(data) != 0) return false;
                     Ended = true;
                     return true;
@@ -142,7 +167,7 @@ internal sealed class PlayerEngine : IDisposable
                     if (!double.IsFinite(number)) break;
                     switch (Marshal.ReadInt64(ev, 8))
                     {
-                        case 1: Position = Math.Max(0, number); break;
+                        case 1: HasPosition = true; Position = Math.Max(0, number); break;
                         case 2: Duration = number; break;
                         case 3: Buffered = number; break;
                     }
@@ -150,6 +175,8 @@ internal sealed class PlayerEngine : IDisposable
             }
         }
     }
+
+    internal void Park() => host.Park();
 
     public void Dispose()
     {

@@ -120,6 +120,8 @@ internal sealed class PlayerHost : DispatcherObject, IDisposable
         if (SetWindowPos(Handle, 0, x, y, width, height, 0x0050)) previous = bounds;
     }
 
+    internal void Park() => Reparent(MessageOnly);
+
     internal void Detach()
     {
         PresentationSource.RemoveSourceChangedHandler(view, SourceChanged);
