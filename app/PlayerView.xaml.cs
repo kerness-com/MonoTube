@@ -339,18 +339,23 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Suggestions.Children.Clear();
         foreach (var video in videos.Where(v => v.Id.Length > 0 && v.Id != videoId).DistinctBy(v => v.Id).Take(3))
         {
-            var panel = new StackPanel();
+            var panel = new StackPanel { Width = 224, FlowDirection = FlowDirection.LeftToRight };
             var cover = Elements.Block("Surface", 224, 126);
             Pictures.Fill(cover, video.Thumbnail, 448, token);
             panel.Children.Add(cover);
             var title = Elements.EmojiLabel(video.Title);
             title.TextWrapping = TextWrapping.Wrap;
             title.FontWeight = FontWeights.SemiBold;
-            title.Height = 42;
+            title.TextAlignment = TextAlignment.Left;
+            title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            title.Height = 40;
             title.LineHeight = 20;
             title.Margin = new Thickness(0,8,0,0);
             panel.Children.Add(title);
-            panel.Children.Add(Elements.Label(video.Channel, "Caption", "TextSecondary"));
+            var channel = Elements.EmojiLabel(video.Channel, "Caption", "TextSecondary");
+            channel.Margin = new Thickness(0,4,0,0);
+            panel.Children.Add(channel);
+            panel.Children.Add(Elements.Label(video.Views, "Caption", "TextSecondary"));
             var button = Elements.ButtonFor("", () => open(video));
             button.Width = 224;
             button.Height = double.NaN;
