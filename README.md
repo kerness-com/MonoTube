@@ -6,7 +6,7 @@
     <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
     <img alt="C# и WPF" src="https://img.shields.io/badge/C%23-WPF-512BD4">
     <img alt="Rust" src="https://img.shields.io/badge/Rust-2024-B45309">
-    <a href="https://github.com/kerness-com/MonoTube/releases/tag/v1.0.0"><img alt="Версия 1.0.0" src="https://img.shields.io/badge/версия-1.0.0-287D52"></a>
+    <a href="https://github.com/kerness-com/MonoTube/releases/tag/v1.1.0"><img alt="Версия 1.1.0" src="https://img.shields.io/badge/версия-1.1.0-287D52"></a>
   </p>
 </div>
 
@@ -23,15 +23,15 @@
 - Открывайте главную и подписки, ищите ролики по названию.
 - Фильтруйте ленту по дате, длительности и отметке о просмотре.
 - Находите историю просмотров и плейлисты в библиотеке.
-- Смотрите видео во встроенном плеере с управлением с клавиатуры.
+- Управляйте плеером с клавиатуры или через панель мультимедиа Windows.
 - Сравнивайте время просмотра по каналам и дням в профиле.
 - Выбирайте одну из четырёх тем оформления.
 
 ## Установка
 
-Нужны 64-разрядная Windows 10 или 11 на процессоре x64, поддержка Direct3D 11, доступ к интернету и [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Среда .NET 10 входит в ZIP.
+Нужны 64-разрядная Windows 10 (версия 2004 или новее) или 11 на процессоре x64, поддержка Direct3D 11, доступ к интернету и [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Среда .NET 10 входит в ZIP.
 
-1. На [странице релиза](https://github.com/kerness-com/MonoTube/releases/tag/v1.0.0) скачайте **MonoTube-1.0.0-win-x64.zip** из раздела Assets.
+1. На [странице релиза](https://github.com/kerness-com/MonoTube/releases/tag/v1.1.0) скачайте **MonoTube-1.1.0-win-x64.zip** из раздела Assets.
 2. Распакуйте весь архив в отдельную папку.
 3. Запустите `MonoTube.exe` и войдите в аккаунт YouTube, чтобы открыть ленту и библиотеку.
 
@@ -57,22 +57,22 @@
 
 ## Сборка из исходников
 
-Для сборки версии 1.0.0 используйте [исходники тега v1.0.0](https://github.com/kerness-com/MonoTube/tree/v1.0.0). Ветка `main` содержит более ранний код приложения.
+Для сборки версии 1.1.0 используйте [исходники тега v1.1.0](https://github.com/kerness-com/MonoTube/tree/v1.1.0). Ветка `main` содержит более ранний код приложения.
 
 Установите PowerShell 7, .NET 10 SDK, rustup с набором инструментов `stable-x86_64-pc-windows-msvc` и WebView2 Runtime. Для компоновки Rust подойдут Visual Studio Build Tools с C++ и Windows SDK. Если они недоступны, скрипт загружает библиотеки Microsoft и использует `rust-lld`.
 
 Если установлен Git, откройте PowerShell и выполните команды ниже.
 
 ```powershell
-git clone --branch v1.0.0 --depth 1 https://github.com/kerness-com/MonoTube.git
+git clone --branch v1.1.0 --depth 1 https://github.com/kerness-com/MonoTube.git
 Set-Location MonoTube
 pwsh -File ./build.ps1 -SelfContained
 ```
 
-Скрипт загружает зависимости, в том числе libmpv, yt-dlp, Python и Deno, сверяет SHA-256 загруженных архивов, запускает тесты Rust и проверяет собранное приложение. Результат находится в `out/MonoTube.exe`. Без параметра `-SelfContained` для запуска понадобится .NET Desktop Runtime 10 x64.
+Скрипт загружает зависимости, в том числе libmpv, yt-dlp, Python и Deno, сверяет SHA-256 загруженных архивов, запускает тесты Rust и проверяет собранное приложение. Затем скрипт закрывает запущенный MonoTube и устанавливает сборку в `%LOCALAPPDATA%\Programs\MonoTube`. Без параметра `-SelfContained` для запуска понадобится .NET Desktop Runtime 10 x64.
 
 ## Ограничения
 
 MonoTube — независимый неофициальный проект. Он не связан с YouTube или Google. Изменения на стороне YouTube могут нарушить вход, загрузку лент или воспроизведение видео.
 
-[Возможности и известные проблемы версии 1.0.0](CHANGELOG.md)
+[Возможности и известные проблемы версии 1.1.0](CHANGELOG.md)
