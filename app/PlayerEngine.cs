@@ -40,7 +40,7 @@ internal sealed partial class PlayerEngine : IDisposable
     internal double Duration { get; private set; }
     internal double Buffered { get; private set; }
     internal bool Buffering { get; private set; } = true;
-    internal bool CheckAudio { get; }
+    internal bool CheckAudio { get; private set; }
     internal double? AudioTime { get; private set; }
     internal bool Loaded { get; private set; }
     internal bool Ended { get; private set; }
@@ -62,7 +62,7 @@ internal sealed partial class PlayerEngine : IDisposable
             Option("d3d11-sync-interval", "0");
             Option("hwdec", "auto-safe");
             Option("cache", "yes");
-            Option("cache-secs", "60");
+            Option("cache-secs", "20");
             Option("demuxer-max-bytes", "128MiB");
             Option("demuxer-max-back-bytes", "64MiB");
             Option("tls-verify", "yes");
@@ -70,23 +70,12 @@ internal sealed partial class PlayerEngine : IDisposable
             // Bound each HTTP range so separate video and audio streams can fill
             // the cache in bursts. This libmpv build uses curl for HTTPS.
             if (PlayerResolver.Trusted(media.Video, ".googlevideo.com"))
-                Option("curl-max-request-size", "1048576");
+                Option("curl-max-request-size", "4194304");
             Option("cache-pause-initial", "no");
             Option("osd-level", "0");
             Option("title", "MonoTube");
 
-            Option("speed", Number(speed));
-            Option("volume", Number(volume));
-            Option("pause", paused ? "yes" : "no");
-            if (start > 0) Option("start", Number(start));
-            if (media.Audio != null)
-            {
-                // A cached video seek can land outside the separate audio cache.
-                // Seek both demuxers to the source while retaining forward read-ahead.
-                Option("demuxer-seekable-cache", "no");
-                Option("audio-files", media.Audio);
-                CheckAudio = true;
-            }
+            Option("demuxer-seekable-cache", "no");
             Check(mpv_initialize(handle));
             Check(mpv_request_log_messages(handle, "warn"));
             Log("open", start);
@@ -94,14 +83,48 @@ internal sealed partial class PlayerEngine : IDisposable
             Check(mpv_observe_property(handle, 2, "duration", Double));
             Check(mpv_observe_property(handle, 3, "demuxer-cache-time", Double));
             Check(mpv_observe_property(handle, 4, "paused-for-cache", Flag));
-            if (CheckAudio) Check(mpv_observe_property(handle, 5, "audio-pts", Double));
-            Check(mpv_command_async(handle, 1, ["loadfile", media.Video, null]));
+            Check(mpv_observe_property(handle, 5, "audio-pts", Double));
+            Load(media, start, speed, volume, paused);
         }
         catch
         {
             Dispose();
             throw;
         }
+    }
+
+    private ulong stopping;
+    private Action? pendingLoad;
+
+    internal void StopFile()
+    {
+        // Keep pumping WPF messages during video output teardown. Ignore the old
+        // file's events until libmpv acknowledges the most recent stop.
+        pendingLoad = null;
+        stopping = ++nextCommand;
+        if (mpv_command_async(handle, stopping, ["stop", null]) < 0) stopping = 0;
+        completion.Clear();
+        HasPosition = Loaded = Ended = false;
+        Buffering = true;
+        Position = Duration = Buffered = 0;
+        AudioTime = null;
+    }
+
+    internal void Load(PlayerResolver.Media media, double start, double speed, double volume, bool paused)
+    {
+        if (stopping != 0)
+        {
+            pendingLoad = () => Load(media, start, speed, volume, paused);
+            return;
+        }
+        void Set(string name, string value) => Check(mpv_command_async(handle, 1, ["set", name, value, null]));
+        Set("speed", Number(speed));
+        Set("volume", Number(volume));
+        Set("pause", paused ? "yes" : "no");
+        Set("options/start", start > 0 ? Number(start) : "none");
+        Set("options/audio-files", media.Audio ?? "");
+        CheckAudio = media.Audio != null;
+        Check(mpv_command_async(handle, 1, ["loadfile", media.Video, "replace", null]));
     }
 
     private static void Check(int code)
@@ -132,8 +155,21 @@ internal sealed partial class PlayerEngine : IDisposable
         while (true)
         {
             var ev = mpv_wait_event(handle, 0);
+            int type = Marshal.ReadInt32(ev);
+            if (stopping != 0 && type > 1)
+            {
+                if (type == 5 && (ulong)Marshal.ReadInt64(ev, 8) == stopping)
+                {
+                    stopping = 0;
+                    var load = pendingLoad;
+                    pendingLoad = null;
+                    try { load?.Invoke(); }
+                    catch (InvalidOperationException) { return false; }
+                }
+                continue;
+            }
             var data = Marshal.ReadIntPtr(ev, 16);
-            switch (Marshal.ReadInt32(ev))
+            switch (type)
             {
                 case 0: return true;
                 case 1: return false;
@@ -151,6 +187,7 @@ internal sealed partial class PlayerEngine : IDisposable
                 case 5:
                     if (completion.Remove((ulong)Marshal.ReadInt64(ev, 8), out var done)) done(Marshal.ReadInt32(ev, 4) >= 0);
                     break;
+                case 7 when Marshal.ReadInt32(data) == 2: break; // stop during replacement
                 case 7:
                     Log("end-reason", Marshal.ReadInt32(data));
                     Log("end-error", Marshal.ReadInt32(data, 4));

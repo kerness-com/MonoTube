@@ -95,13 +95,14 @@ public partial class AccountWindow
             try { recent = await Catalog.Get("history", continuation: cursor, token: token); }
             catch (CatalogException) { break; }
             if (token.IsCancellationRequested) return;
-            candidates.AddRange(recent.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 98));
+            RememberHistory(recent.Items);
+            candidates.AddRange(recent.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 90));
             if (candidates.DistinctBy(v => v.Id).Count() >= HomeColumns ||
                 recent.Continuation == "" || recent.Continuation == cursor) break;
             cursor = recent.Continuation;
         }
         if (token.IsCancellationRequested) return;
-        var recentItems = candidates.Concat(data.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 98))
+        var recentItems = candidates.Concat(data.Items.Where(v => v.Id.Length > 0 && Progress(v) is > 0 and < 90))
             .DistinctBy(v => v.Id).ToArray();
         // History may arrive after the user has already left the first row.
         // Do not insert a row above the moving viewport or remove its duplicates.
@@ -118,8 +119,33 @@ public partial class AccountWindow
 
     private int HomeColumns => Math.Max(1, (int)((ActualWidth - 2 * Edge + 16) / 306));
 
-    private double Progress(Video item) => prefs.Resume.TryGetValue(item.Id, out var mark) && mark.Duration > 0
-        ? Math.Clamp(mark.Seconds * 100 / mark.Duration, 0, 100) : Math.Clamp(item.Progress, 0, 100);
+    private readonly Dictionary<string, Mark> accountResume = [];
+
+    private void RememberHistory(IEnumerable<Video> items)
+    {
+        foreach (var video in items)
+        {
+            int length = Seconds(video);
+            if (length <= 0 || video.Id == "") continue;
+            double seconds = video.ResumeSeconds > 0 ? video.ResumeSeconds : length * video.Progress / 100d;
+            if (seconds > 0) accountResume[video.Id] = new(seconds, length);
+        }
+    }
+
+    private double Progress(Video item)
+    {
+        double progress = item.Progress;
+        if (accountResume.TryGetValue(item.Id, out var account))
+            progress = Math.Max(progress, account.Seconds * 100 / account.Duration);
+        if (item.ResumeSeconds > 0)
+        {
+            int length = Seconds(item);
+            if (length > 0) progress = Math.Max(progress, item.ResumeSeconds * 100 / length);
+        }
+        if (prefs.Resume.TryGetValue(item.Id, out var mark) && mark.Duration > 0)
+            progress = Math.Max(progress, mark.Seconds * 100 / mark.Duration);
+        return Math.Clamp(progress, 0, 100);
+    }
 
     private void Open(Video item)
     {

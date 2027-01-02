@@ -69,6 +69,10 @@ public partial class AccountWindow
     }
 
     private static string ChannelKey(Video item) => "channel:" + (item.ChannelId == "" ? item.Channel : item.ChannelId);
+    private const int BatchSize = 24;
+    private int visibleLimit = BatchSize;
+    private bool remainingCards;
+
     private void ShowVideos()
     {
         if (results == null) return;
@@ -106,8 +110,11 @@ public partial class AccountWindow
             ((StackPanel)resumeGrid.Parent).Visibility = excluded.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
         int index = 0;
-        foreach (var video in Selected(loadedVideos.Where(v => Allowed(v) && !excluded.Contains(v.Id))))
+        remainingCards = false;
+        foreach (var video in Selected(loadedVideos.Where(v => Allowed(v) && (route.Kind != "home" || Progress(v) < 90) && !excluded.Contains(v.Id))))
         {
+            // Bound synchronous WPF text layout even when history returns hundreds of cards.
+            if (index >= visibleLimit) { remainingCards = true; break; }
             var card = FeedCard(video);
             if (index >= results.Children.Count || results.Children[index] != card)
             {

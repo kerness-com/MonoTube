@@ -132,7 +132,7 @@ public partial class AccountWindow : Window
             Theme.SetIcon(MaximizeButton, Geometry.Parse(WindowState == WindowState.Maximized
                 ? "M8 8V4H20V16H16 M4 8H16V20H4Z" : "M6 5H18Q19 5 19 6V18Q19 19 18 19H6Q5 19 5 18V6Q5 5 6 5Z"));
         };
-        Closing += (_, _) => StopPlayer();
+        Closing += (_, _) => { StopPlayer(); tracking.Wait(TimeSpan.FromSeconds(6)); };
         Closed += (_, _) =>
         {
             NetworkChange.NetworkAvailabilityChanged -= NetworkChanged;
@@ -191,6 +191,7 @@ public partial class AccountWindow : Window
         Pictures.Clear();
         if (loggedIn)
         {
+            accountResume.Clear();
             prefs.Resume.Clear();
             prefs.Searches = [];
             prefs.Save();
@@ -359,6 +360,8 @@ public partial class AccountWindow : Window
         feedMoved = false;
         displayed.Clear();
         feedCards.Clear();
+        visibleLimit = BatchSize;
+        remainingCards = false;
         loadedVideos.Clear();
         resize.Clear();
     }
@@ -370,7 +373,7 @@ public partial class AccountWindow : Window
         if (next.Kind == "search") Query.Text = next.Id;
         else if (route.Kind == "search") Query.Clear();
         HideQuery();
-        if (!restoring && (mini == null || next.Kind == "video")) StopPlayer();
+        if (!restoring && mini == null && next.Kind != "video") StopPlayer();
         captureKey = null;
         transferList = null;
         route = next;
@@ -399,6 +402,12 @@ public partial class AccountWindow : Window
             if (next.Kind == "video") { await Watch(next.Video!, token); return; }
             if (next.Kind == "downloads") { DownloadsPage(); return; }
             Skeleton(home);
+            if (home)
+            {
+                // Coalesce rapid navigation before building a whole cached feed on the dispatcher.
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                if (token.IsCancellationRequested) return;
+            }
             if (home && prefs.FeedCache.Length > 0)
             {
                 try
@@ -531,9 +540,10 @@ public partial class AccountWindow : Window
     {
         if (results == null) return;
         more = data.Continuation;
+        if (route.Kind == "history") RememberHistory(data.Items);
         foreach (var item in data.Items)
         {
-            if (!displayed.Add(item.Id + "/" + item.PlaylistId)) continue;
+            if (!displayed.Add(item.Id.Length > 0 ? item.Id : "/" + item.PlaylistId)) continue;
             loadedVideos.Add(item);
         }
         ShowVideos();
@@ -544,7 +554,14 @@ public partial class AccountWindow : Window
         if (e.OriginalSource != Scroller) return;
         if (e.VerticalChange != 0) FinishEntrances();
         if (e.VerticalChange > 0 && results != null) feedMoved = true;
-        if (more == "" || fetching || results == null || Scroller.ScrollableHeight - Scroller.VerticalOffset > CardWidth) return;
+        if (fetching || results == null || Scroller.ScrollableHeight - Scroller.VerticalOffset > CardWidth) return;
+        if (remainingCards)
+        {
+            visibleLimit += BatchSize;
+            ShowVideos();
+            return;
+        }
+        if (more == "") return;
         fetching = true;
         var token = scope.Token;
         try
@@ -552,6 +569,7 @@ public partial class AccountWindow : Window
             string previous = more;
             var data = await Catalog.Get(route.Kind, route.Id, more, token);
             if (token.IsCancellationRequested) return;
+            visibleLimit = Math.Max(visibleLimit, results.Children.Count + BatchSize);
             Append(data);
             if (previous == more) more = "";
         }

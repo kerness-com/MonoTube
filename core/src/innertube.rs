@@ -222,6 +222,10 @@ fn playback_url(raw: &str) -> Result<reqwest::Url, Failure> {
     Ok(url)
 }
 
+// The two URLs belong to one player response and one authenticated session.
+type Tracking = ([u8; 20], Value, bool);
+static TRACKING: std::sync::Mutex<Option<Tracking>> = std::sync::Mutex::new(None);
+
 fn watched(api: &Api<'_>, id: &str, input: &Value) -> Result<Value, Failure> {
     let start = input["start"].as_f64().ok_or(Failure::Invalid)?;
     let end = input["end"].as_f64().ok_or(Failure::Invalid)?;
@@ -235,12 +239,21 @@ fn watched(api: &Api<'_>, id: &str, input: &Value) -> Result<Value, Failure> {
     {
         return Err(Failure::Invalid);
     }
-    let response = api.post("player", json!({"videoId":id}))?;
-    if response["playabilityStatus"]["status"] != "OK" {
-        return Err(Failure::Refused);
+    let session: [u8; 20] = Sha1::digest([api.jar.as_bytes(), id.as_bytes(), nonce.as_bytes()].concat()).into();
+    let mut cache = TRACKING.lock().map_err(|_| Failure::Network)?;
+    if cache.as_ref().map(|t| t.0) != Some(session) {
+        let response = api.post("player", json!({"videoId":id}))?;
+        if response["playabilityStatus"]["status"] != "OK" {
+            return Ok(json!({"trackingStage":"player","trackingStatus":0}));
+        }
+        *cache = Some((session, response, false));
     }
+    let (_, response, sent) = cache.as_mut().ok_or(Failure::Format)?;
+    let mut result = json!({});
     // Report only the continuous interval actually observed in mpv, excluding seeks.
     for key in ["videostatsPlaybackUrl", "videostatsWatchtimeUrl"] {
+        let playback = key == "videostatsPlaybackUrl";
+        if playback && *sent { continue; }
         let raw = response["playbackTracking"][key]["baseUrl"]
             .as_str()
             .ok_or(Failure::Format)?;
@@ -270,11 +283,15 @@ fn watched(api: &Api<'_>, id: &str, input: &Value) -> Result<Value, Failure> {
             .send()
             .map_err(|_| Failure::Network)?
             .status();
-        if !status.is_success() {
-            return Err(Failure::Refused);
+        result["trackingStage"] = json!(if playback { "playback" } else { "watchtime" });
+        result["trackingStatus"] = json!(status.as_u16());
+        if !status.is_success() { *cache = None; return Ok(result); }
+        if playback {
+            *sent = true;
+            result["playbackStatus"] = json!(status.as_u16());
         }
     }
-    Ok(json!({}))
+    Ok(result)
 }
 
 pub fn request(cookies: &str, input: &Value) -> Result<Value, Failure> {

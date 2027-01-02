@@ -117,6 +117,24 @@ internal sealed partial class PlayerView : UserControl, IDisposable
     }
 
     private PlayerResolver.Media? localMedia, activeSource;
+    internal double CurrentSpeed => speed;
+    internal void ResetVideo()
+    {
+        PlaybackInterrupted?.Invoke();
+        PlaybackInterrupted = Ended = MediaReady = StateChanged = null;
+        PositionChanged = null;
+        SponsorSaved = null;
+        Failed = null;
+        ToggleFullScreen = ToggleMini = ToggleTheater = CloseMini = null;
+        sponsorRequest?.Cancel();
+        sponsorRequest?.Dispose();
+        sponsorRequest = null;
+        localMedia = activeSource = null;
+        Suggestions.Children.Clear();
+        NextQueued.Visibility = Visibility.Collapsed;
+        Options.Visibility = Captions.Visibility = Visibility.Visible;
+    }
+
     internal Task PlayLocal(PlayerResolver.Media source, double rate, double start)
     {
         localMedia = source;
@@ -136,6 +154,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         return LoadAsync(double.IsFinite(startSeconds) ? Math.Max(0, startSeconds) : 0);
     }
 
+    private bool resolving;
     private int recoveryAttempts;
     private long lastAdvance, badAudioSince;
     internal double ResumePosition => resume;
@@ -155,6 +174,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         if (!retry) recoveryAttempts = 0;
         PlaybackInterrupted?.Invoke();
         Stop();
+        resolving = true;
         request = new();
         var token = request.Token;
         recoveryStart = position = resume = start;
@@ -172,13 +192,15 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             if ((localMedia ?? prepared) is { } known) { Start(known); return; }
             var id = videoId;
             var cap = quality;
-            // A second attempt uses a fresh primary extraction if the alternate stream failed.
-            var alternate = retry && recoveryAttempts == 1;
-            var result = await Task.Run(() => alternate ? PlayerResolver.Fetch(id, cap, false, token, true) : PlayerResolver.ResolveAsync(id, cap, token), token);
+            // On the last retry verify the selected streams before handing them to mpv.
+            int attempt = retry ? recoveryAttempts : 0;
+            var result = await Task.Run(() => attempt > 0
+                ? PlayerResolver.Fetch(id, cap, false, token, attempt)
+                : PlayerResolver.ResolveAsync(id, cap, token), token);
             if (token.IsCancellationRequested) return;
             if (result.Source is not { } source)
             {
-                if (alternate && result.Code is 20 or 23 or 24) { Recover("resolver"); return; }
+                if (attempt == 1 && result.Code is 20 or 23 or 24) { Recover("resolver"); return; }
                 Error(result.Code switch
                 {
                     20 => "Сервер не отвечает",
@@ -197,6 +219,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
 
     private void Start(PlayerResolver.Media source)
     {
+        resolving = false;
         activeSource = source;
         captionTracks = source.Captions;
         if (!captionTracks.ContainsKey(captionName)) captionName = captionTracks.Keys.FirstOrDefault() ?? "";
@@ -215,7 +238,8 @@ internal sealed partial class PlayerView : UserControl, IDisposable
             source = new PlayerResolver.Media(source.Video, track, source.Subtitle, storyboard);
         lastAdvance = Environment.TickCount64;
         badAudioSince = 0;
-        engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
+        if (engine != null) engine.Load(source, resume, speed, muted ? 0 : volume, paused);
+        else engine = new PlayerEngine(this, source, resume, speed, muted ? 0 : volume, paused);
         UpdateButtons();
     }
 
@@ -224,7 +248,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         UpdateVisibility();
         if (Environment.TickCount64 >= undoUntil) Undo.Visibility = Visibility.Collapsed;
         var current = engine;
-        if (current == null) return;
+        if (current == null || resolving) return;
         bool wasLoaded = current.Loaded;
         if (!current.Poll()) { Recover("engine-error"); return; }
         long now = Environment.TickCount64;
@@ -312,8 +336,12 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         request?.Dispose();
         request = null;
         captionRequest?.Cancel();
-        engine?.Dispose();
-        engine = null;
+        if (disposed)
+        {
+            engine?.Dispose();
+            engine = null;
+        }
+        else engine?.StopFile();
         foreach (var file in subtitleFiles)
         {
             try { System.IO.File.Delete(file); } catch (System.IO.IOException) { }
@@ -396,7 +424,7 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         resume = seekTarget = position;
         PlayerEngine.Log("seek", position);
         // Serialize network seeks. During reconnection Start reads the latest resume value.
-        if (engine != null && seekStarted == 0) SendSeek(engine);
+        if (!resolving && engine != null && seekStarted == 0) SendSeek(engine);
         DrawProgress();
         Reveal();
     }
@@ -653,7 +681,9 @@ internal sealed partial class PlayerView : UserControl, IDisposable
         Reveal();
         var popup = new ContextMenu
         {
-            Width = 280, MaxHeight = Math.Max(160, ActualHeight - 80), PlacementTarget = Options,
+            Width = 280, MaxHeight = Math.Max(160, ActualHeight - 80),
+            // The control bar is itself a Popup and may be rebuilding its HWND.
+            PlacementTarget = Options.IsLoaded && Options.IsVisible ? Options : this,
             Placement = System.Windows.Controls.Primitives.PlacementMode.Top,
             Background = (Brush)FindResource("Surface"), Foreground = (Brush)FindResource("Text"),
             BorderBrush = (Brush)FindResource("BorderBrush")

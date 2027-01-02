@@ -33,6 +33,12 @@ public partial class AccountWindow
             prefs.Sponsors=false;
             Width=1280;Height=800;
             if(mode.StartsWith("scroll")) await RecordScroll(mode);
+            else if(mode=="read-history")
+            {
+                var feed=await Catalog.Get("history");
+                foreach(var v in feed.Items.Take(2)) LogCheck($"duration={Seconds(v)} seconds={v.ResumeSeconds} progress={v.Progress}");
+            }
+            else if(mode=="history-check" || mode=="switch") await CheckSwitch(mode=="history-check");
             else if(mode=="inventory") await Inventory();
             else if(mode=="media") await MediaCheck();
             else if(mode=="smoke" || mode=="full") await Videos(mode=="smoke"?1:15);
@@ -107,6 +113,55 @@ public partial class AccountWindow
         }
         PlayerView.Click(Home);await Task.Delay(1000);
     }
+    private async Task CheckSwitch(bool historyCheck)
+    {
+        prefs.ContinuePlayback=false;
+        await Task.Delay(2500);
+        var home=await Catalog.Get("home");
+        var prior=historyCheck ? (await Catalog.Get("history")).Items.Select(v=>v.Id).ToHashSet() : [];
+        var item=home.Items.First(v=>v.Id.Length==11 && Seconds(v)>90 && (!historyCheck || Seconds(v)<500)
+            && Progress(v)==0 && !prior.Contains(v.Id));
+        verifyHistory=historyCheck;
+        Open(item);
+        var view=player ?? throw new Exception("no player");
+        LogCheck("checking playback");
+        await view.Flow();
+        if(historyCheck)
+        {
+            await PlayerView.Until(()=>view.ResumePosition>=30,"history playback",60000);
+            PlayerView.Click(view.Play);
+            await tracking;
+            for(int i=0;i<5;i++)
+            {
+                await Task.Delay(3000);
+                var match=(await Catalog.Get("history")).Items.FirstOrDefault(v=>v.Id==item.Id);
+                LogCheck($"history found={match!=null} progress={match?.Progress}% accountSeconds={match?.ResumeSeconds} seconds={view.ResumePosition:F1} duration={view.MediaDuration:F1}");
+                if(match?.Progress>0 || match?.ResumeSeconds>0) return;
+            }
+            throw new Exception("history position missing");
+        }
+        var original=view.Engine;
+        LogCheck("enter fullscreen");
+        view.PrepareSwitch();
+        FullScreen();
+        await PlayerView.Until(()=>view.Suggestions.Children.Count>0,"suggestions",20000);
+        LogCheck("seek to end");
+        view.FinishVideo();
+        await PlayerView.Until(()=>view.Finished,"EOF",30000);
+        PlayerView.Click((Button)view.Suggestions.Children[0]);
+        if(playing?.Id==item.Id || !fullScreen || player!=view) throw new Exception("fullscreen switch");
+        LogCheck("checking playback");
+        await view.Flow();
+        view.AssertSwitch(original);
+        ToggleMini();
+        var window=mini;
+        Open(item);
+        LogCheck("checking playback");
+        await view.Flow();
+        if(window==null || mini!=window || player!=view) throw new Exception("mini switch");
+        view.AssertSwitch(original);
+    }
+
     private async Task Videos(int count)
     {
         prefs.ContinuePlayback=false;
@@ -239,6 +294,14 @@ internal sealed partial class PlayerView
             await Task.Delay(100);
         }
     }
+    internal PlayerEngine Engine=>engine!;
+    internal Task Flow()=>CheckFlow("switch");
+    internal void PrepareSwitch(){SetSpeed(1.25);SetVolume(35,false);}
+    internal void FinishVideo()=>Seek(duration-1.5,true);
+    internal void AssertSwitch(PlayerEngine original)
+    {
+        if(engine!=original || Number("volume")!=35 || Number("speed")!=1.25) throw new Exception("engine or settings changed");
+    }
     internal double Number(string key)=>engine?.ReadNumber(key)??double.NaN;
     private async Task CheckFlow(string stage)
     {
@@ -254,7 +317,11 @@ internal sealed partial class PlayerView
         Click(Options);
         var choices=menu!;
         var row=(MenuItem)choices.Items[section];
-        await Until(()=>choices.IsOpen && choices.IsLoaded,"options",3000);
+        try { await Until(()=>choices.IsOpen && choices.IsLoaded,"options",3000); }
+        catch (TimeoutException)
+        {
+            throw new TimeoutException($"options active={owner?.IsActive} bar={Options.IsLoaded} menu={choices.IsOpen} loaded={choices.IsLoaded}");
+        }
         row.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         await Until(()=>choices.IsOpen && !choices.Items.Contains(row),"submenu",3000);
         var item=menu!.Items.Cast<MenuItem>().First(match);

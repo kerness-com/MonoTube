@@ -20,6 +20,7 @@ internal sealed record Video
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Local { get; init; }
     public bool Live { get; init; }
+    public double ResumeSeconds { get; init; }
     public int Progress { get; init; }
     public string Metadata => Join(Views, Date);
     public string Byline => Join(Channel, Duration);
@@ -31,6 +32,9 @@ internal sealed record Comment(string Author, string Avatar, string Date, string
 
 internal sealed record Feed
 {
+    public int TrackingStatus { get; init; }
+    public int PlaybackStatus { get; init; }
+    public string TrackingStage { get; init; } = "";
     // Both API responses and persisted home previews pass through this setter.
     public Video[] Items
     {

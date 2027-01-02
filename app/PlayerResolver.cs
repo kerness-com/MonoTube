@@ -95,15 +95,20 @@ internal static class PlayerResolver
         return result;
     }
 
-    internal static async Task<(int Code, Media? Source)> Fetch(string id, int quality, bool preload, CancellationToken token, bool retry = false)
+    internal static async Task<(int Code, Media? Source)> Fetch(string id, int quality, bool preload, CancellationToken token, int attempt = 0)
     {
         int height = quality == 0 ? 1080 : quality;
         string filter = $"[height<={height}][protocol=https]";
         string allowed = height <= 1080 ? "avc1" : "vp9";
         string selection = $"bv{filter}[vcodec^={allowed}]+ba[protocol=https]/bv{filter}[vcodec!^=av01]+ba[protocol=https]/b[height<={height}][vcodec!^=av01]";
-        var result = retry ? default : await PlaybackProbe.ExtractAsync("https://www.youtube.com/watch?v=" + id,
-            ["--dump-json", "--no-check-formats", "--extractor-args", "youtube:player_client=visionos;skip=hls", "-f", selection], token, []);
-        if (retry || result.Code is 22 or 23 or 24)
+        if (attempt == 2)
+        {
+            // If separate streams repeatedly lose audio, prefer a single A/V file.
+            selection = $"b{filter}/bv{filter}[vcodec!^=av01]+ba[protocol=https][ext=m4a]/" + selection;
+        }
+        var result = attempt == 1 ? default : await PlaybackProbe.ExtractAsync("https://www.youtube.com/watch?v=" + id,
+            ["--dump-json", attempt == 2 ? "--check-formats" : "--no-check-formats", "--extractor-args", "youtube:player_client=visionos;skip=hls", "-f", selection], token, []);
+        if (attempt == 1 || result.Code is 22 or 23 or 24)
             result = await PlaybackProbe.ExtractAsync("https://www.youtube.com/watch?v=" + id,
                 ["--dump-json", "-f", selection], token, preload ? [] : null);
         if (result.Code != 0) return (result.Code, null);
@@ -132,6 +137,10 @@ internal static class PlayerResolver
                     variant.TryGetProperty("protocol", out var proto) && proto.GetString() == "https" &&
                     Trusted(Url(variant), ".googlevideo.com"))
                     alternatives.Add((pixels, codecName, Url(variant)));
+        // Never replace a verified audio URL with an untested variant of the same language.
+        if (urls.Length == 2 && formats[1].TryGetProperty("language", out var selected) &&
+            selected.GetString() is { Length: > 0 } selectedLanguage)
+            tracks[selectedLanguage] = urls[1];
         var original = OriginalLanguage(root);
         if (!tracks.ContainsKey(original))
             original = tracks.Keys.FirstOrDefault(k => k.Split('-')[0] == original.Split('-')[0]) ?? "";
@@ -146,7 +155,7 @@ internal static class PlayerResolver
 #endif
             Alternatives = alternatives.ToArray(),
             Captions = captions,
-            Tracks = tracks,
+            Tracks = urls.Length == 2 ? tracks : [],
             Original = original,
             Chapters = root.TryGetProperty("chapters", out var chapters) && chapters.ValueKind == JsonValueKind.Array
                 ? chapters.EnumerateArray().Where(c => c.TryGetProperty("start_time", out var t) && t.ValueKind == JsonValueKind.Number)

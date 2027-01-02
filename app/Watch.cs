@@ -166,9 +166,12 @@ public partial class AccountWindow
             return;
         }
         if (token.IsCancellationRequested) return;
-        nextRelated = data.Items.FirstOrDefault(v => v.Id.Length > 0 && v.Id != item.Id);
+        var related = data.Items.Where(v => v.Id.Length > 0 && v.Id != item.Id)
+            .DistinctBy(v => v.Id).ToArray();
+        var suggestions = related.Where(v => Progress(v) < 90).ToArray();
+        nextRelated = suggestions.FirstOrDefault(v => v.Id.Length > 0 && v.Id != item.Id);
         UpdateTransport();
-        player?.SetSuggestions(data.Items, Open, token);
+        player?.SetSuggestions(suggestions, Open, token);
         if (data.Title.Length != 0) name.Text = data.Title;
         var channelId = data.ChannelId.StartsWith("UC", StringComparison.Ordinal) ? data.ChannelId : item.ChannelId;
         var avatar = Block("Surface", 36, 36, true);
@@ -309,7 +312,7 @@ public partial class AccountWindow
         Entry("Открыть в браузере", () => OpenBrowser(item.Link));
         box.ContextMenu = moreActions;
         if (data.CommentsToken.Length > 0) Comments(main, item.Id, data.CommentsToken, token);
-        foreach (var video in data.Items.Take(24))
+        foreach (var video in related.Take(24))
         {
             var card = Card(video, related: true);
             card.Margin = Gap(bottom: 12);
@@ -370,18 +373,39 @@ public partial class AccountWindow
 
     private void BeginPlayback(Video item, Grid host)
     {
-        var view = new PlayerView { AutoSkip = prefs.Sponsors };
+        var view = player ?? new PlayerView { AutoSkip = prefs.Sponsors };
+        double rate = player?.CurrentSpeed ?? prefs.Speed;
+        if (player != null)
+        {
+            view.ResetVideo();
+            ReleaseMedia();
+            if (!fullScreen && mini == null && view.Parent is Panel old) old.Children.Remove(view);
+        }
+        else view.NextQueued.Click += (_, _) =>
+        {
+            if (player == view && queue.TryDequeue(out var nextVideo)) Open(nextVideo);
+        };
         playing = item;
         player = view;
-        host.Children.Add(view);
+        if (!fullScreen && mini == null) host.Children.Add(view);
         PublishMedia(item, view);
-        bool reported = false, sending = false;
-        int attempts = 0;
-        DateTime retryAfter = default;
+        var nonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))
+            .Replace('+', '-').Replace('/', '_');
         double elapsed = 0;
         double? lastPosition = null;
+        bool first = true;
+        void Flush()
+        {
+            if (!item.Local && lastPosition is double end && elapsed > 0)
+            {
+                tracking = MarkWatched(tracking, item.Id, nonce, Math.Max(0, end - elapsed), end);
+                first = false;
+            }
+            elapsed = 0;
+            lastPosition = null;
+        }
         view.SponsorSaved += seconds => prefs.Stats.SponsorSeconds = Math.Max(0, prefs.Stats.SponsorSeconds + seconds);
-        view.PlaybackInterrupted += () => { lastPosition = null; elapsed = 0; };
+        view.PlaybackInterrupted += () => { Flush(); prefs.Save(); };
         view.ToggleFullScreen += FullScreen;
         view.ToggleMini += ToggleMini;
         view.ToggleTheater += () => toggleTheater?.Invoke();
@@ -391,15 +415,12 @@ public partial class AccountWindow
         {
             if (player != view) return;
             prefs.Stats.Completed++;
-            prefs.Resume.Remove(item.Id);
+            Flush();
+            if (view.MediaDuration > 0) prefs.Resume[item.Id] = new(view.MediaDuration, view.MediaDuration);
             prefs.Save();
             view.NextQueued.Visibility = queue.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         };
-        view.NextQueued.Click += (_, _) =>
-        {
-            if (player == view && queue.TryDequeue(out var nextVideo)) Open(nextVideo);
-        };
-        view.PositionChanged += async (pos, duration) =>
+        view.PositionChanged += (pos, duration) =>
         {
             if (player != view || !double.IsFinite(pos) || !double.IsFinite(duration) || duration <= 0) return;
             if (lastPosition is double previous && pos - previous is > 0 and < 1)
@@ -407,56 +428,57 @@ public partial class AccountWindow
                 elapsed += pos - previous;
                 prefs.Stats.Record(item.Channel, pos - previous);
             }
-            else if (lastPosition != pos) elapsed = 0;
+            else if (lastPosition != pos) Flush();
             lastPosition = pos;
-            if (pos < 2) return;
+            if (pos <= 0) return;
             prefs.Resume[item.Id] = new(pos, duration);
             if ((DateTime.UtcNow - lastSave).TotalSeconds > 10)
             {
                 lastSave = DateTime.UtcNow;
                 prefs.Save();
             }
-            if (!item.Local && !reported && !sending && attempts < 2 && DateTime.UtcNow >= retryAfter &&
-                elapsed >= Math.Min(3, duration / 2))
+            if (elapsed >= (first ? 2 : 10))
             {
-                sending = true;
-                attempts++;
-                try { await MarkWatched(item.Id, Math.Max(0, pos - elapsed), pos); reported = true; }
-                catch (CatalogException ex) when (ex.Code == -2 && attempts == 1)
-                {
-                    retryAfter = DateTime.UtcNow.AddSeconds(8);
-                    lastPosition = null;
-                    elapsed = 0;
-                }
-                catch
-                {
-                    attempts = 2;
-                    if (view == player) Notify("Не удалось передать просмотр в историю YouTube.");
-                }
-                finally { sending = false; }
+                Flush();
+                lastPosition = pos;
             }
         };
-        double start = prefs.ContinuePlayback && prefs.Resume.TryGetValue(item.Id, out var saved) && saved.Seconds < saved.Duration
-            ? saved.Seconds : 0;
-        if (item.Local) _ = view.PlayLocal(LocalMedia(item.Id), prefs.Speed, start);
-        else _ = Play(view, item.Id, start);
+        double start = !prefs.ContinuePlayback ? 0 : prefs.Resume.TryGetValue(item.Id, out var saved)
+            ? (saved.Seconds < saved.Duration ? saved.Seconds : 0)
+            : item.ResumeSeconds > 0 && item.ResumeSeconds < Seconds(item) ? item.ResumeSeconds
+            : item.Progress is > 0 and < 100 ? Seconds(item) * item.Progress / 100d
+            : item.Progress == 0 && accountResume.TryGetValue(item.Id, out var account) && account.Seconds < account.Duration
+                ? account.Seconds : 0;
+        if (item.Local) _ = view.PlayLocal(LocalMedia(item.Id), rate, start);
+        else _ = Play(view, item.Id, start, rate);
     }
 
-    private static async Task MarkWatched(string id, double start, double end)
+    private Task tracking = Task.CompletedTask;
+#if UI_TEST
+    private bool verifyHistory;
+#endif
+    private async Task MarkWatched(Task previous, string id, string nonce, double start, double end)
     {
 #if UI_TEST
-        if (App.Testing) return;
+        if (App.Testing && !verifyHistory) return;
 #endif
-        var nonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))
-            .Replace('+', '-').Replace('/', '_');
-        await Catalog.Request(new { kind = "watched", id, nonce, start, end }, domainOnly: true);
+        try
+        {
+            await previous.ConfigureAwait(false);
+            var response = await Catalog.Request(new { kind = "watched", id, nonce, start, end }, domainOnly: true)
+                .ConfigureAwait(false);
+            if (response.PlaybackStatus > 0) PlayerEngine.Log("playback-http", response.PlaybackStatus);
+            PlayerEngine.Log(response.TrackingStage == "watchtime" ? "watchtime-http" : "tracking-response", response.TrackingStatus);
+        }
+        catch (CatalogException ex) { PlayerEngine.Log("tracking-error", ex.Code); }
+        catch { PlayerEngine.Log("tracking-error", 0); }
     }
 
-    private async Task Play(PlayerView view, string id, double start)
+    private async Task Play(PlayerView view, string id, double start, double rate)
     {
         try
         {
-            var pending = view.PlayAsync(id, prefs.Quality, prefs.Speed, start);
+            var pending = view.PlayAsync(id, prefs.Quality, rate, start);
             PlaybackStarted(view, id);
             await pending;
         }
@@ -471,6 +493,7 @@ public partial class AccountWindow
         if (fullScreen) FullScreen();
         ReleaseMedia();
         player = null;
+        old.ResetVideo();
         old.Dispose();
         if (old.Parent is Panel previous) previous.Children.Remove(old);
         if (mini is { } window)

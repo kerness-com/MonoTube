@@ -1,6 +1,20 @@
 use super::*;
 
 #[test]
+fn history_progress_from_modern_and_legacy_cards() {
+    let data = json!({"contents":{"items":[
+        {"lockupViewModel":{"contentId":"abcdefghijk","contentType":"LOCKUP_CONTENT_TYPE_VIDEO",
+            "metadata":{"lockupMetadataViewModel":{"title":{"content":"Test"}}},
+            "progressBar":{"startPercent":90},"watchEndpoint":{"startTimeSeconds":180}}},
+        {"videoRenderer":{"title":"Old","videoId":"oldvideo001","percentDurationWatched":"52"}}
+    ]}});
+    let result = parse("history", &data).unwrap();
+    assert_eq!(result["items"][0]["progress"], 90);
+    assert_eq!(result["items"][0]["resumeSeconds"], 180);
+    assert_eq!(result["items"][1]["progress"], 52);
+}
+
+#[test]
 fn description_drops_adjacent_duplicate_lines_only() {
     let data = json!({"content":"Intro\nIntro \n\n\nSecond\nIntro"});
     assert_eq!(description(&data), "Intro\n\nSecond\nIntro");

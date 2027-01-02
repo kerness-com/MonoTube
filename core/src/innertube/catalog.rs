@@ -75,6 +75,11 @@ fn badge(v: &Value, kind: &str) -> bool {
     }
 }
 
+fn progress_number(value: &Value) -> u64 {
+    value.as_f64().or_else(|| value.as_str()?.parse().ok())
+        .filter(|n| n.is_finite() && *n >= 0.0).unwrap_or_default() as u64
+}
+
 fn video(v: &Value, key: &str) -> Option<Value> {
     if badge(v, "SHORTS") || badge(v, "SHORTS_LOGO_24") {
         return None;
@@ -147,7 +152,8 @@ fn video(v: &Value, key: &str) -> Option<Value> {
     }
     let mut card = json!({"live":live,"title":title,"channel":channel,"channelId":channel_id,"avatar":avatar,
         "views":views,"date":date,"thumbnail":thumbnail,"duration":duration,
-        "progress":first(v,&["percentDurationWatched","progressBarPercentage"]).as_u64().unwrap_or(0).min(100)});
+        "resumeSeconds":progress_number(first(v,&["startTimeSeconds"])),
+        "progress":progress_number(first(v,&["percentDurationWatched","progressBarPercentage","startPercent"])).min(100)});
     if playlist {
         card["playlistId"] = json!(id.trim_start_matches("VL"));
     } else {

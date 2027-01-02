@@ -211,6 +211,7 @@ public partial class AccountWindow
         {
             StopPlayer();
             PlayerResolver.Clear();
+            accountResume.Clear();
             prefs.Resume.Clear();
             prefs.Searches = [];
             prefs.Hidden.Clear();

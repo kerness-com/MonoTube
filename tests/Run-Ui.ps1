@@ -9,7 +9,7 @@ try {
     if (!$ReuseInventory) { $Modes = @('inventory') + $Modes }
     $failed = @()
     foreach ($mode in $Modes) {
-        if ($mode -notmatch '^(pages|media|inventory|smoke|full|scroll-(native|smooth)-after)$') { throw "Invalid mode $mode" }
+        if ($mode -notmatch '^(pages|switch|read-history|history-check|media|inventory|smoke|full|scroll-(native|smooth)-after)$') { throw "Invalid mode $mode" }
         $report = ".tools/verification/$mode/report.txt"
         $crash = Join-Path $env:LOCALAPPDATA 'MonoTube-v2/logs/crash.log'
         $before = if (Test-Path $crash) { (Get-Item $crash).Length } else { 0 }
